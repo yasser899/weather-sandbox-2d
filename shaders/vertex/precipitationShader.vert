@@ -1,0 +1,610 @@
+#version 300 es
+precision highp float;
+precision highp sampler2D;
+precision highp isampler2D;
+
+in vec2 dropPosition;
+in vec2 mass; //[0] water   [1] ice
+in float density;
+
+// transform feedback varyings (exact 5-float save-compatible layout):
+out vec2 position_out;
+out vec2 mass_out;
+out float density_out;
+
+// via fragment shader to feedback framebuffers for feedback to fluid & renderer:
+out vec4 feedback;   // [MASS, HEAT, VAPOR, lightningIntensity]
+out vec4 deposition; // [RAIN_DEPOSITION, SNOW_DEPOSITION, HAIL_DEPOSITION, FREEZING_RAIN_DEPOSITION]
+out vec4 precipType; // [PHASE_RAIN, PHASE_SNOW, PHASE_PELLET, PHASE_HAIL]
+flat out float v_isSprite; // 1.0 for 12x12 cloud feedback sprites, 0.0 for 1x1 count/lightning pixels
+
+vec2 texCoord;
+vec4 water;
+vec4 base;
+float realTemp;
+
+uniform sampler2D baseTex;
+uniform sampler2D waterTex;
+uniform sampler2D lightningDataTex;
+uniform isampler2D wallTex;
+
+uniform vec2 resolution;
+uniform vec2 texelSize;
+uniform float dryLapse;
+
+uniform float iterNum;          // used as seed for random function
+uniform float numDroplets;      // total number of droplets
+uniform float inactiveDroplets; // used to maintain constant spawnrate
+uniform int u_countInactive;    // 1 only on iterations when inactive count at (0,0) is read
+
+uniform float evapHeat;
+uniform float meltingHeat;
+
+// precipitation settings:
+uniform float aboveZeroThreshold; // 1.0
+uniform float subZeroThreshold;   // 0.005
+uniform float spawnChanceMult;
+uniform float snowDensity;        // 0.2 - 0.5
+uniform float fallSpeed;          // 0.0003
+uniform float growthRate0C;       // 0.0001
+uniform float growthRate_30C;     // 0.001
+uniform float freezingRate;       // 0.01
+uniform float meltingRate;        // 0.01
+uniform float evapRate;           // 0.0008
+
+#include "common.glsl"
+
+vec2 newPos;
+vec2 newMass;
+float newDensity;
+
+bool isActive = true;
+bool spawned = false;
+bool lightningSpawned = false;
+
+void disableDroplet()
+{
+  newMass[WATER] = -2. - dropPosition.x; // disable droplet by making water negative and save position as seed for respawning
+  newMass[ICE] = dropPosition.y;         // save position as seed for random function when respawning later
+}
+
+// Compute outward local terrain normal from neighboring wall cells
+vec2 estimateTerrainNormal(vec2 uv)
+{
+  int wL = texture(wallTex, uv - vec2(texelSize.x, 0.0))[DISTANCE];
+  int wR = texture(wallTex, uv + vec2(texelSize.x, 0.0))[DISTANCE];
+  int wD = texture(wallTex, uv - vec2(0.0, texelSize.y))[DISTANCE];
+  int wU = texture(wallTex, uv + vec2(0.0, texelSize.y))[DISTANCE];
+  float nx = float((wL == 0 ? 1 : 0) - (wR == 0 ? 1 : 0));
+  float ny = float((wD == 0 ? 1 : 0) - (wU == 0 ? 1 : 0));
+  vec2 n = vec2(nx, max(ny, 0.45));
+  float len = length(n);
+  return len > 0.01 ? (n / len) : vec2(0.0, 1.0);
+}
+
+void main()
+{
+  feedback = vec4(0.0);
+  deposition = vec4(0.0);
+  precipType = vec4(0.0);
+  v_isSprite = 0.0;
+
+  newPos = dropPosition;
+  newMass = mass;         // amount of water and ice carried
+  newDensity = density;   // encodes hydrometeor density/regime:
+                          //   0.10..0.36  dry snow
+                          //   0.22..0.70  wet snow (with liquid water > 0)
+                          //   0.38..0.78  rimed graupel
+                          //   0.78..0.96  refrozen sleet / ice pellets
+                          //   0.97..1.03  rain / supercooled freezing rain
+                          //   1.08..1.95  true convective hail (glacial ice density 0.917)
+                          //   2.05..4.95  bouncing / rolling hailstone or sleet pellet on terrain
+
+  // Stable per-particle variation seed so sizes/growth vary naturally without flickering
+  float idSeed = fract(sin(float(gl_VertexID) * 12.9898 + 78.233) * 43758.5453);
+
+  if (mass[WATER] < 0.) { // inactive
+    // Strictly uniform, collision-free map-wide sampling across [0, 1]^2 for all map widths
+    float vid = float(gl_VertexID);
+    texCoord = vec2(random2d(vec2(vid * 0.01731 + iterNum * 0.3754, mass[WATER] + dropPosition.x * 1.13)),
+                    random2d(vec2(vid * 0.03197 + iterNum * 0.073162, mass[ICE] + dropPosition.y * 1.37)));
+
+    // Sample water first so clear-sky and wall inactive droplets skip baseTex/wallTex fetches entirely
+    water = texture(waterTex, texCoord);
+
+#define initalMass 0.15
+    float minThreshold = min(aboveZeroThreshold, subZeroThreshold);
+
+    if (water[TOTAL] < 500.0 && water[CLOUD] > minThreshold) {
+      ivec4 wallSpawn = texture(wallTex, texCoord);
+      if (wallSpawn[DISTANCE] != 0) {
+        base = texture(baseTex, texCoord);
+        realTemp = potentialToRealT(base[TEMPERATURE]); // in Kelvin
+        float TwK = wetBulbTempK(realTemp, water[TOTAL]);
+        float TwC = KtoC(TwK);
+
+        // Smooth nucleation threshold around 0 C wet-bulb; require genuinely developed clouds (never faint wisps)
+        float coldTh = max(subZeroThreshold, 0.22);
+        float warmTh = max(aboveZeroThreshold, 0.55);
+        float threshold = mix(coldTh, warmTh, smoothstep(-2.0, 4.0, TwC));
+
+        if (water[CLOUD] > threshold && base[TEMPERATURE] < 500.) {
+          float effInactive = max(inactiveDroplets, max(numDroplets * 0.04, 80.0));
+          float rawExcess = water[CLOUD] - threshold;
+          // Convex onset ramp over first 0.25 above threshold suppresses marginal wisps; sublinear cap distributes across thick cloud bases
+          float onsetRamp = smoothstep(0.0, 0.25, rawExcess);
+          float cloudExcess = onsetRamp * pow(min(rawExcess, 2.5), 0.72);
+          float spawnChance = (cloudExcess / effInactive) * resolution.x * resolution.y * spawnChanceMult;
+          spawnChance = min(spawnChance, 0.18);
+
+          // Independent stochastic threshold per droplet
+          float nrmRand = random2d(vec2(vid * 0.0713 + iterNum * 0.131, mass[WATER] * 1.371 + mass[ICE] * 2.917));
+
+          if (spawnChance > nrmRand) {
+            spawned = true;
+            newPos = vec2((texCoord.x - 0.5) * 2., (texCoord.y - 0.5) * 2.);
+
+            float sizeVar = mix(0.82, 1.24, idSeed);
+            float spawnMass = initalMass * sizeVar;
+
+            if (TwC <= 0.0) { // freezing wet-bulb (includes 0 C and slightly above 0 C in subsaturated air)
+              newMass[WATER] = 0.0;
+              newMass[ICE] = spawnMass;
+              feedback[HEAT] += newMass[ICE] * meltingHeat;
+              newDensity = clamp(snowDensity * mix(0.82, 1.20, idSeed), 0.10, 0.34);
+
+              // Preserve lightning generation in deep convective ice clouds
+              vec4 lightningData = texture(lightningDataTex, vec2(0.5));
+              const float lightningCloudDensityThreshold = 2.5;
+              const float lightningChanceMultiplier = 0.0033;
+              float cloudPlusPrecipDensity = water[CLOUD] + water[PRECIPITATION];
+              float lightningSpawnChance = max((cloudPlusPrecipDensity - lightningCloudDensityThreshold) * lightningChanceMultiplier, 0.);
+              const float minIterationsSinceLastLightningBolt = 30.;
+
+              if (lightningData[START_ITERNUM] < iterNum - minIterationsSinceLastLightningBolt &&
+                  random2d(vec2(base[TEMPERATURE] * 0.2324, water[TOTAL] * 7.7)) < lightningSpawnChance) {
+                lightningSpawned = true;
+                isActive = false;
+                gl_PointSize = 1.0;
+                feedback.xy = texCoord;
+                feedback[START_ITERNUM] = iterNum;
+                feedback[INTENSITY] = clamp(cloudPlusPrecipDensity / 10.0 + (random2d(texCoord) - 0.5), 0.01, 4.0);
+                gl_Position = vec4(vec2(-1. + texelSize.x * 3., -1. + texelSize.y), 0.0, 1.0);
+              }
+            } else if (TwC < 1.2 && idSeed < smoothstep(1.2, 0.0, TwC) * 0.65) {
+              // Marginal near-freezing cloud: nucleate wet snow / mixed embryo
+              float liquidFrac = clamp(TwC * 0.35, 0.12, 0.45);
+              newMass[WATER] = spawnMass * liquidFrac;
+              newMass[ICE] = spawnMass * (1.0 - liquidFrac);
+              feedback[HEAT] += newMass[ICE] * meltingHeat;
+              newDensity = clamp(snowDensity * 1.45 + liquidFrac * 0.28, 0.24, 0.52);
+            } else {
+              newMass[WATER] = spawnMass; // warm rain coalescence
+              newMass[ICE] = 0.0;
+              newDensity = 1.0;
+            }
+            feedback[VAPOR] -= spawnMass;
+          }
+        }
+      }
+    }
+
+    if (spawned) {
+      if (!lightningSpawned) {
+        gl_PointSize = 1.0;
+        gl_Position = vec4(newPos, 0.0, 1.0);
+      }
+    } else { // still inactive
+      isActive = false;
+      if (u_countInactive != 0) {
+        gl_PointSize = 1.0;
+        // Scale by 1/64 so RGBA16F additive blending on mobile GPUs stays exact well below the 2048 half-float ULP ceiling
+        feedback[MASS] = 0.015625;
+        gl_Position = vec4(vec2(-1. + texelSize.x, -1. + texelSize.y), 0.0, 1.0);
+      } else {
+        gl_PointSize = 1.0;
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+      }
+    }
+  }
+
+  if (isActive) {
+    if (!spawned) {
+      texCoord = dropPosition * 0.5 + 0.5;
+      water = texture(waterTex, texCoord);
+      base = texture(baseTex, texCoord);
+      realTemp = potentialToRealT(base[TEMPERATURE]);
+    }
+
+    float totalMass = newMass[WATER] + newMass[ICE];
+
+    if (newDensity >= 2.0) {
+      // --- BOUNCING / ROLLING HAILSTONE OR SLEET PELLET ON TERRAIN ---
+      float bIdx = floor(newDensity);   // 2 = final hop/roll, 3 = 2nd hop, 4 = 1st high hop
+      float bPhase = fract(newDensity); // counts down from ~0.95 to 0.02
+      float hopRate = 0.048 / clamp(pow(max(totalMass, 0.12), 0.20), 0.65, 1.45);
+      float nextPhase = bPhase - hopRate;
+
+      vec2 surfN = estimateTerrainNormal(texCoord);
+      vec2 surfT = vec2(surfN.y, -surfN.x); // tangent pointing downhill (+x if left-higher slope)
+      float slopeSign = (abs(surfN.x) > 0.12) ? sign(surfN.x) : (idSeed > 0.5 ? 1.0 : -1.0);
+
+      // Parabolic vertical hop arc scaled by bounce index & hail size
+      float hopScale = (bIdx - 1.35) * mix(0.65, 1.45, clamp(totalMass * 0.7, 0.0, 1.0));
+      float vyHop = (bPhase - 0.48) * 0.0028 * hopScale;
+      float vxRoll = (slopeSign * 0.0011 * (0.45 + abs(surfN.x) * 1.4) + (base.x * 0.50 / resolution.x) * 2.0) * (0.7 + 0.6 * idSeed);
+
+      vec2 candPos = newPos + vec2(vxRoll, vyHop);
+      candPos.x = mod(candPos.x + 1.0, 2.0) - 1.0;
+      vec2 candUv = candPos * 0.5 + 0.5;
+
+      ivec4 candWall = texture(wallTex, candUv);
+      bool hitAgain = (candPos.y < -1.0 || candWall[DISTANCE] == 0);
+
+      if (hitAgain) {
+        // Snap onto surface cell cleanly for deposition or subsequent bounce
+        vec2 depPos = candPos;
+        if (candWall[DISTANCE] == 0 && texture(wallTex, candUv + vec2(0.0, texelSize.y))[DISTANCE] == 0) {
+          depPos.y += texelSize.y * 2.0;
+        }
+
+        if (bIdx >= 3.0 && newMass[ICE] > 0.10 && candPos.y > -0.99 && candWall[TYPE] != WALLTYPE_WATER) {
+          // Subsequent smaller bounce & partial visual fragmentation
+          deposition[HAIL_DEPOSITION] = newMass[ICE] * 0.30;
+          newMass[ICE] *= 0.70;
+          // Lift safely just above wall surface so stone never clips underground
+          newPos = vec2(candPos.x, max(newPos.y, candPos.y + texelSize.y * 1.5));
+          vec2 checkUv = newPos * 0.5 + 0.5;
+          if (texture(wallTex, checkUv)[DISTANCE] == 0) {
+            newPos.y += texelSize.y * 2.2;
+          }
+          newDensity = (bIdx - 1.0) + 0.90;
+          float bounceMass = newMass[ICE] + newMass[WATER];
+          feedback[MASS] = bounceMass * 0.5;
+          precipType[PHASE_HAIL] = bounceMass * 0.5;
+        } else {
+          // Final settle onto ground (keep inside clip bounds so y=0 flat terrain receives deposition)
+          newPos = vec2(depPos.x, max(depPos.y, -1.0 + texelSize.y));
+          deposition[HAIL_DEPOSITION] = newMass[ICE];
+          deposition[RAIN_DEPOSITION] = newMass[WATER];
+          disableDroplet();
+        }
+      } else if (nextPhase <= 0.03) {
+        // Hop ended while still airborne (e.g. off a ledge): resume falling hail until actual surface contact
+        newPos = candPos;
+        newDensity = 1.15;
+        feedback[MASS] = totalMass * 0.5;
+        precipType[PHASE_HAIL] = totalMass * 0.5;
+      } else {
+        newPos = candPos;
+        newDensity = bIdx + nextPhase;
+        feedback[MASS] = totalMass * 0.5;
+        precipType[PHASE_HAIL] = totalMass * 0.5;
+      }
+    } else if (totalMass < 0.035) {
+      // Evaporation of tiny residual droplet
+      feedback[HEAT] = -(totalMass * evapHeat);
+      feedback[VAPOR] = totalMass;
+      disableDroplet();
+    } else {
+      ivec4 wallHere = texture(wallTex, texCoord);
+      bool hitWall = (newPos.y < -1.0 || wallHere[DISTANCE] == 0 || water[TOTAL] > 1000.0);
+
+      if (hitWall) {
+        // Clamp above bottom clip plane so WebGL2 never discards deposition sprites on y=0 flat ground,
+        // and snap cleanly onto the exact surface cell (wall[VERT_DISTANCE] == 0)
+        vec2 surfUv = vec2(texCoord.x, max(texCoord.y, texelSize.y * 0.5));
+        vec2 aboveOrig = vec2(surfUv.x, min(surfUv.y + texelSize.y, 0.995));
+        if (texture(wallTex, aboveOrig)[DISTANCE] == 0) {
+          // If droplet entered a steep slope horizontally, check one cell back along wind before lifting vertically
+          float windDir = (abs(base.x) > 0.001) ? sign(base.x) : 0.0;
+          vec2 backUv = vec2(mod(surfUv.x - windDir * texelSize.x + 1.0, 1.0), surfUv.y);
+          if (texture(wallTex, backUv)[DISTANCE] == 0 && texture(wallTex, vec2(backUv.x, min(backUv.y + texelSize.y, 0.995)))[DISTANCE] != 0) {
+            surfUv = backUv;
+          } else {
+            for (int lift = 0; lift < 8; lift++) {
+              vec2 aboveUv = vec2(surfUv.x, min(surfUv.y + texelSize.y, 0.995));
+              if (texture(wallTex, aboveUv)[DISTANCE] == 0) {
+                surfUv.y = aboveUv.y;
+              } else {
+                break;
+              }
+            }
+          }
+        }
+        newPos = vec2(surfUv.x * 2.0 - 1.0, max(surfUv.y * 2.0 - 1.0, -1.0 + texelSize.y));
+        ivec4 surfWall = texture(wallTex, surfUv);
+        vec4 surfWater = texture(waterTex, surfUv);
+        vec4 airAboveBase = texture(baseTex, vec2(surfUv.x, min(surfUv.y + texelSize.y, 0.995)));
+        vec4 airAboveWater = texture(waterTex, vec2(surfUv.x, min(surfUv.y + texelSize.y, 0.995)));
+        float airTempAbove = potentialToRealT(airAboveBase[TEMPERATURE], min(surfUv.y + texelSize.y, 0.995));
+        float TwAboveC = KtoC(wetBulbTempK(airTempAbove, airAboveWater[TOTAL]));
+        float groundTempK = (surfWall[TYPE] == WALLTYPE_WATER) ? texture(baseTex, surfUv)[TEMPERATURE]
+                          : ((surfWater[GROUND_TEMP] > 100.0) ? surfWater[GROUND_TEMP] : airTempAbove);
+        float groundC = KtoC(groundTempK);
+
+        bool isHail = (newDensity >= 1.05 && newMass[ICE] > 0.04);
+        float hitIceFrac = newMass[ICE] / max(newMass[WATER] + newMass[ICE], 1e-5);
+        bool isSleet = (!isHail && newDensity >= 0.82 && hitIceFrac >= 0.65 && newMass[ICE] > 0.03);
+        bool isPureLiquid = (newMass[ICE] <= 0.015);
+
+        if (isHail) {
+          // Hail impact: partial bounce & fragmentation on solid terrain, splash into water
+          if (surfWall[TYPE] != WALLTYPE_WATER && newPos.y > -0.99 && newMass[ICE] > 0.09) {
+            deposition[HAIL_DEPOSITION] = newMass[ICE] * 0.42;
+            deposition[RAIN_DEPOSITION] = newMass[WATER];
+            newMass[ICE] *= 0.58;
+            newMass[WATER] = 0.0;
+
+            // Lift bouncing stone cleanly into air cell above terrain
+            newPos.y = max(newPos.y, (surfUv.y + texelSize.y * 1.1) * 2.0 - 1.0);
+            if (texture(wallTex, newPos * 0.5 + 0.5)[DISTANCE] == 0) {
+              newPos.y += texelSize.y * 2.2;
+            }
+            // Hard terrain & larger stones bounce higher/more times; deep snow dampens bounce
+            bool hardSurf = (surfWall[TYPE] == WALLTYPE_RUNWAY || surfWall[TYPE] == WALLTYPE_URBAN || surfWall[TYPE] == WALLTYPE_INDUSTRIAL || surfWater[SNOW] < 3.5);
+            float bounceTier = (hardSurf && newMass[ICE] > 0.55) ? 4.0 : (hardSurf ? 3.0 : 2.0);
+            newDensity = bounceTier + 0.92;
+            precipType[PHASE_HAIL] = newMass[ICE];
+          } else {
+            deposition[HAIL_DEPOSITION] = newMass[ICE];
+            deposition[RAIN_DEPOSITION] = newMass[WATER];
+            disableDroplet();
+          }
+        } else if (isSleet) {
+          // Sleet / ice pellets: hard ice deposition + occasional tiny crisp micro-hop on hard ground
+          deposition[HAIL_DEPOSITION] = newMass[ICE] * 0.65;
+          deposition[SNOW_DEPOSITION] = newMass[ICE] * 0.35;
+          deposition[RAIN_DEPOSITION] = newMass[WATER];
+          if (surfWall[TYPE] != WALLTYPE_WATER && surfWater[SNOW] < 3.0 && newMass[ICE] > 0.07 && idSeed > 0.50 && newPos.y > -0.99) {
+            newMass[ICE] *= 0.35;
+            newMass[WATER] = 0.0;
+            newPos.y = max(newPos.y, (surfUv.y + texelSize.y * 1.1) * 2.0 - 1.0);
+            if (texture(wallTex, newPos * 0.5 + 0.5)[DISTANCE] == 0) {
+              newPos.y += texelSize.y * 2.0;
+            }
+            newDensity = 2.55; // single tiny crisp micro-hop
+          } else {
+            disableDroplet();
+          }
+        } else if (isPureLiquid && surfWall[TYPE] != WALLTYPE_WATER && groundC <= 0.35) {
+          // Freezing rain: supercooled liquid freezes on contact with sub-freezing terrain into glaze ice
+          float glazeShare = smoothstep(0.35, -0.35, groundC);
+          deposition[FREEZING_RAIN_DEPOSITION] = newMass[WATER] * glazeShare;
+          deposition[RAIN_DEPOSITION] = newMass[WATER] * (1.0 - glazeShare);
+          disableDroplet();
+        } else {
+          // Normal rain, dry snow, wet snow, or graupel reaching ground
+          deposition[RAIN_DEPOSITION] = newMass[WATER];
+          deposition[SNOW_DEPOSITION] = newMass[ICE];
+          disableDroplet();
+        }
+      } else {
+        // --- ACTIVE IN-AIR HYDROMETEOR MICROPHYSICS ---
+        float TC = KtoC(realTemp);
+        float TwK = wetBulbTempK(realTemp, water[TOTAL]);
+        float TwC = KtoC(TwK);
+        float relativeHumidity = relativeHumd(realTemp, water[TOTAL]);
+
+        bool isHail = (newDensity >= 1.05);
+        float physDensity = isHail ? 0.917 : clamp(newDensity, 0.10, 1.0);
+        float radius = pow(totalMass / physDensity, 1.0 / 3.0);
+        float surfArea = radius * radius; // true 3D surface area scaling (small stones have higher A/m -> melt faster)
+        // Blend growth area toward mass-based evapArea so low-density snow does not runaway-grow 2.92x faster than it sublimates
+        float growthArea = mix(pow(max(totalMass, 0.01), 2.0 / 3.0), surfArea, 0.35);
+        float maxMass = isHail ? 4.5 : (newDensity >= 0.48 ? 2.2 : 1.6);
+
+        float growthRate = max(map_range(realTemp, CtoK(0.0), CtoK(-30.0), growthRate0C, growthRate_30C), growthRate0C);
+        float growth = water[CLOUD] * growthRate * growthArea * mix(0.80, 1.24, idSeed);
+        growth += max(relativeHumidity - 1.0, 0.0) * max(-30.0 - TC, 0.0) * 0.0001;
+        growth = min(growth, max(maxMass - totalMass, 0.0));
+
+        // 1. Supercooled Riming -> Graupel (requires convective updraft + abundant supercooled liquid water so normal winter clouds stay Snow)
+        if (!isHail && newMass[ICE] > 0.01 && newDensity < 0.72 && TC < -1.2 && TC > -22.0 && water[CLOUD] > 0.55 && base[VY] > 0.018) {
+          float rimeZone = smoothstep(-22.0, -12.0, TC) * smoothstep(-1.2, -4.0, TC);
+          float rimeCloud = smoothstep(0.55, 1.65, water[CLOUD]);
+          float rimeLift = smoothstep(0.018, 0.048, base[VY]);
+          float rimeAdd = rimeZone * rimeCloud * rimeLift * water[CLOUD] * growthRate * growthArea * 1.10 * mix(0.75, 1.30, idSeed);
+          rimeAdd = min(rimeAdd, max(2.2 - totalMass - growth, 0.0));
+          growth += rimeAdd;
+          // Riming gradually compacts fluffy snow (0.20) into soft graupel (0.48..0.72) — never reaches sleet (>= 0.82)
+          newDensity = min(newDensity + (rimeAdd / max(totalMass, 0.08)) * 0.75 + rimeLift * rimeZone * 0.006, 0.72);
+        }
+
+        // 2. True Convective Hail Formation & Growth
+        // Requires: (a) ice embryo (graupel, refrozen pellet, or rimed ice in strong updraft), (b) strong convective updraft,
+        //           (c) cold hail-growth zone (-35 C to -1.5 C), and (d) abundant supercooled cloud water
+        float updraft = base[VY]; // raw cells/iter (0.025 ~= 3.5 m/s, 0.072 ~= 10 m/s)
+        bool hasHailEmbryo = (isHail || (newMass[ICE] > 0.06 && (newDensity >= 0.42 || (updraft > 0.032 && water[CLOUD] > 0.35))));
+        if (hasHailEmbryo && TC < -1.5 && TC > -35.0 && water[CLOUD] > 0.16 && updraft > 0.024) {
+          float updraftStrength = smoothstep(0.024, 0.075, updraft);
+          float scwZone = smoothstep(-35.0, -16.0, TC) * smoothstep(-1.5, -5.0, TC);
+          // Break runaway positive feedback from water[PRECIPITATION] while preserving modest supercooled rain collection
+          float scwSupply = water[CLOUD] + min(water[PRECIPITATION], 0.35) * 0.15;
+          // Natural size variation per stone via idSeed (0.65..1.45)
+          float hailAccretion = growthArea * scwSupply * updraftStrength * scwZone * 0.0065 * mix(0.65, 1.45, idSeed);
+          hailAccretion = min(hailAccretion, max(4.5 - totalMass - growth, 0.0));
+          if (hailAccretion > 0.0) {
+            growth += hailAccretion;
+            if (!isHail) {
+              newDensity = 1.12 + 0.06 * idSeed;
+              isHail = true;
+            } else {
+              // Compact layered hailstone smoothly as it grows
+              newDensity = min(newDensity + hailAccretion * 0.18, 1.92);
+            }
+          }
+        }
+
+        feedback[VAPOR] -= growth;
+
+        // 3. Thermal Phase Evolution Along Path (Driven by Wet-Bulb Temperature TwC)
+        if (TwC < 0.0) {
+          if (newMass[ICE] > 0.004 || isHail) {
+            // Existing ice crystal, wet snow, graupel, sleet, or hailstone grows/refreezes cleanly
+            newMass[ICE] += growth;
+            feedback[HEAT] += growth * meltingHeat;
+
+            if (newMass[WATER] > 0.0) {
+              // Refreezing of meltwater onto existing ice core -> hard Sleet / Ice Pellet (or hail glaze)
+              float refreeze = min((-TwC) * freezingRate * 0.28 * surfArea, newMass[WATER]);
+              newMass[WATER] -= refreeze;
+              newMass[ICE] += refreeze;
+              feedback[HEAT] += refreeze * meltingHeat;
+
+              if (!isHail && refreeze > 0.0002) {
+                // Partially melted snow refreezing locks into dense translucent Sleet (0.82..0.94), NOT hail
+                float refreezeWeight = clamp((refreeze / max(totalMass, 0.05)) * 2.5, 0.0, 1.0);
+                newDensity = mix(newDensity, mix(0.84, 0.94, idSeed), refreezeWeight);
+              }
+            }
+          } else {
+            // Pure liquid raindrop entering sub-freezing air (warm layer aloft over cold layer below!)
+            // Supercooling physics: stays liquid Freezing Rain in shallow/mild sub-freezing air (-0.1 to -3.8 C);
+            // nucleates stochastically into hard Sleet / Ice Pellets in deep/colder arctic wedges (< -3.8 C)
+            newMass[WATER] += growth;
+            float nucRand = random2d(vec2(dropPosition.x * 19.3 + iterNum * 0.17, dropPosition.y * 23.7 + idSeed * 11.1));
+            float nucProb = smoothstep(-3.4, -10.5, TwC) * 0.042 * mix(0.65, 1.35, idSeed);
+            if (nucRand < nucProb) {
+              float seedIce = newMass[WATER] * 0.22;
+              newMass[WATER] -= seedIce;
+              newMass[ICE] += seedIce;
+              feedback[HEAT] += seedIce * meltingHeat;
+              newDensity = mix(0.84, 0.94, idSeed); // refrozen Sleet / Ice Pellet (NOT hail)
+            }
+          }
+        } else {
+          // Above wet-bulb freezing (TwC >= 0.0 C): gradual path-dependent melting
+          newMass[WATER] += growth;
+
+          if (newMass[ICE] > 0.0) {
+            // Dense glacial hail melts much slower per unit mass than fluffy low-density snowflakes
+            float densityShield = isHail ? 3.15 : mix(0.82, 1.85, clamp((physDensity - 0.15) / 0.78, 0.0, 1.0));
+            float ventilation = 1.0 + 0.72 * sqrt(physDensity * radius);
+            float melting = min(TwC * meltingRate * 0.14 * surfArea * ventilation / densityShield, newMass[ICE]);
+
+            newMass[ICE] -= melting;
+            newMass[WATER] += melting;
+            feedback[HEAT] -= melting * meltingHeat;
+
+            float newTotal = max(newMass[WATER] + newMass[ICE], 1e-4);
+            float remIceFrac = newMass[ICE] / newTotal;
+
+            if (!isHail) {
+              // Snow gradually compacts into wet heavy snow (0.34..0.66) and finally liquid rain (1.0)
+              float targetMeltDensity = mix(1.0, clamp(newDensity + 0.14, 0.34, 0.66), smoothstep(0.0, 0.72, remIceFrac));
+              newDensity = mix(newDensity, targetMeltDensity, clamp((melting / newTotal) * 2.2, 0.0, 1.0));
+              if (newMass[ICE] <= 0.002) {
+                newMass[ICE] = 0.0;
+                newDensity = 1.0;
+              }
+            } else {
+              // Hail melts from outside in: sheds meltwater smoothly; ONLY becomes rain when ice core finishes melting
+              if (newMass[ICE] <= 0.006) {
+                newMass[ICE] = 0.0;
+                newDensity = 1.0; // completely melted hailstone smoothly becomes cold raindrop (never snow!)
+                isHail = false;
+              } else {
+                // Shed excess meltwater coat slowly so hailstone stays distinct while shrinking
+                newDensity = max(1.08, newDensity - (melting / newTotal) * 0.25);
+              }
+            }
+          }
+        }
+
+        // 4. Evaporation & Sublimation Driven by Wet-Bulb Temperature (mass-based area prevents over-sublimation of low-density snow)
+        float dropletTemp = (newMass[ICE] > 0.0) ? min(TwK, CtoK(0.0)) : TwK;
+        float evapArea = pow(max(totalMass, 0.01), 2.0 / 3.0);
+        float evapAndSubli = max((maxWater(dropletTemp) - water[TOTAL]) * evapArea * evapRate, 0.0);
+
+        float evap = min(newMass[WATER], evapAndSubli);
+        float subli = min(newMass[ICE], evapAndSubli - evap);
+
+        newMass[WATER] -= evap;
+        newMass[ICE] -= subli;
+
+        feedback[VAPOR] += evap + subli;
+        feedback[HEAT] -= evap * evapHeat + subli * (evapHeat + meltingHeat);
+
+        // 5. Aerodynamic Fall Speed, Drag & Wind Inertia by Hydrometeor Type & Size
+        totalMass = max(newMass[WATER] + newMass[ICE], 0.0);
+        float iceFrac = newMass[ICE] / max(totalMass, 1e-5);
+        float curPhysDens = isHail ? 0.917 : clamp(newDensity, 0.10, 1.0);
+        float curRad = pow(max(totalMass, 0.01) / curPhysDens, 1.0 / 3.0);
+
+        float termMult;
+        if (isHail) {
+          // Terminal fall velocity of hail scales with sqrt(diameter * density) (~12 m/s pea -> ~30 m/s large hail)
+          termMult = clamp(1.65 * sqrt(curRad * curPhysDens) * mix(0.92, 1.12, idSeed), 1.55, 3.60);
+        } else if (iceFrac < 0.12) {
+          // Rain / Freezing Rain: drop size increases fall speed
+          termMult = clamp(1.05 * pow(max(totalMass * 4.0, 0.35), 0.22) * mix(0.88, 1.14, idSeed), 0.92, 1.65);
+        } else if (newDensity >= 0.82 && iceFrac >= 0.65) {
+          // Hard Sleet / Ice Pellets
+          termMult = clamp(1.10 * pow(max(totalMass * 3.5, 0.40), 0.20), 0.95, 1.48);
+        } else if (newDensity >= 0.48 && iceFrac >= 0.78) {
+          // Rimed Graupel pellets
+          termMult = clamp(mix(0.65, 1.00, (newDensity - 0.48) / 0.24) * pow(max(totalMass * 3.5, 0.45), 0.16), 0.60, 1.15);
+        } else {
+          // Dry Snow smoothly transitioning to heavier Wet Snow (drifts gently and settles softly)
+          float wetWeight = clamp(1.0 - iceFrac, 0.0, 1.0);
+          termMult = mix(mix(0.28, 0.48, clamp((newDensity - 0.12) / 0.36, 0.0, 1.0)), 0.72, wetWeight) * mix(0.85, 1.16, idSeed);
+        }
+
+        // Heavier hail has stronger momentum / inertia against sudden wind gusts; snow drifts fully with wind
+        float windCoupling = isHail ? clamp(0.82 - 0.075 * totalMass, 0.48, 0.80) : mix(1.0, 0.90, curPhysDens);
+
+        vec2 stepVec = vec2(base.x * windCoupling, base.y) / resolution * 2.0;
+        stepVec.y -= fallSpeed * termMult;
+
+        vec2 candPos = newPos + stepVec;
+        candPos.x = mod(candPos.x + 1.0, 2.0) - 1.0;
+
+        // Sub-stepped anti-tunneling check so fast hail/rain never passes through or clips beneath terrain
+        vec2 midPos = mix(newPos, newPos + stepVec, 0.5);
+        midPos.x = mod(midPos.x + 1.0, 2.0) - 1.0;
+        if (texture(wallTex, midPos * 0.5 + 0.5)[DISTANCE] == 0) {
+          newPos = midPos; // stop right at surface wall so next iteration executes exact ground collision/bounce
+        } else {
+          newPos = candPos;
+        }
+
+        feedback[MASS] = totalMass;
+
+        // 6. Write exact mass-weighted hydrometeor species to precipType feedback MRT
+        if (isHail) {
+          precipType = vec4(0.0, 0.0, 0.0, totalMass);
+        } else if (newDensity >= 0.82 && iceFrac >= 0.65) {
+          // Hard Sleet / Ice Pellet
+          precipType = vec4(newMass[WATER], 0.0, newMass[ICE], 0.0);
+        } else if (newDensity >= 0.48 && iceFrac >= 0.78) {
+          // Rimed Graupel (carries snow-pellet blend signature: 30% snow + 70% pellet)
+          precipType = vec4(0.0, newMass[ICE] * 0.30, newMass[ICE] * 0.70, 0.0);
+        } else if (iceFrac >= 0.12) {
+          // Dry Snow (WATER~0) or Wet Snow (WATER & ICE both > 0)
+          precipType = vec4(newMass[WATER], newMass[ICE], 0.0, 0.0);
+        } else {
+          // Pure liquid Rain or Supercooled Freezing Rain
+          precipType = vec4(totalMass, 0.0, 0.0, 0.0);
+        }
+      }
+    }
+
+#define pntSize 12.
+    const float pntSurface = pntSize * pntSize;
+    feedback[MASS] /= pntSurface;
+    feedback[HEAT] /= pntSurface;
+    feedback[VAPOR] /= pntSurface;
+    precipType /= pntSurface;
+
+    deposition /= pntSize; // only width matters because it's only applied at surface layer
+
+    v_isSprite = 1.0;
+    gl_PointSize = pntSize;
+    gl_Position = vec4(newPos, 0.0, 1.0);
+  }
+
+  position_out = newPos;
+  mass_out = newMass;
+  density_out = max(newDensity, 0.0);
+}
