@@ -11,18 +11,18 @@ Interactive 2D WebGL2 weather & fluid simulation featuring realistic rain, snow,
 | الخيار / Option | المنصة / Platform | الرابط المباشر / Direct Link |
 | :--- | :--- | :--- |
 | 🌐 **العبها على المتصفح** | Browser (Phone & PC) | [**▶ العب الآن في المتصفح (Play in Browser)**](https://yasser899.github.io/weather-sandbox-2d/) |
-| 📱 **تحميل للتليفون (APK)** | Android 8.0+ (S24 Ultra & Android) | [**⬇ تحميل Weather-Sandbox-2D-Android.apk**](https://github.com/yasser899/weather-sandbox-2d/releases/latest/download/Weather-Sandbox-2D-Android.apk) |
-| 💻 **تحميل للكمبيوتر (PC)** | Windows 10/11, macOS, Linux | [**⬇ تحميل Weather-Sandbox-2D-PC.zip**](https://github.com/yasser899/weather-sandbox-2d/releases/latest/download/Weather-Sandbox-2D-PC.zip) |
+| 📱 **تحميل للتليفون (APK)** | Android 8.0+ (S24 Ultra & Android) | [**⬇ تحميل Weather-Sandbox-2D-Android.apk**](https://github.com/yasser899/weather-sandbox-2d/raw/main/downloads/Weather-Sandbox-2D-Android.apk) |
+| 💻 **تحميل للكمبيوتر (PC)** | Windows 10/11, macOS, Linux | [**⬇ تحميل Weather-Sandbox-2D-PC.zip**](https://github.com/yasser899/weather-sandbox-2d/raw/main/downloads/Weather-Sandbox-2D-PC.zip) |
 
 ---
 
 ### 📱 طريقة التثبيت على الأندرويد (Android APK)
-1. اضغط على رابط [**تحميل Weather-Sandbox-2D-Android.apk**](https://github.com/yasser899/weather-sandbox-2d/releases/latest/download/Weather-Sandbox-2D-Android.apk).
+1. اضغط على رابط [**تحميل Weather-Sandbox-2D-Android.apk**](https://github.com/yasser899/weather-sandbox-2d/raw/main/downloads/Weather-Sandbox-2D-Android.apk).
 2. افتح ملف الـ APK بعد انتهاء التنزيل واضغط **تثبيت (Install)** (اسمح بالتثبيت من مصادر غير معروفة إذا طُلب منك).
 3. استمتع باللعبة بملء الشاشة مع تسريع WebGL2 كامل والعمل بدون إنترنت.
 
 ### 💻 طريقة التشغيل على الكمبيوتر (PC)
-1. حمّل ملف [**Weather-Sandbox-2D-PC.zip**](https://github.com/yasser899/weather-sandbox-2d/releases/latest/download/Weather-Sandbox-2D-PC.zip) وفك الضغط عنه.
+1. حمّل ملف [**Weather-Sandbox-2D-PC.zip**](https://github.com/yasser899/weather-sandbox-2d/raw/main/downloads/Weather-Sandbox-2D-PC.zip) وفك الضغط عنه.
 2. **Windows:** اضغط مرتين على `Play_Weather_Sandbox_2D.bat` (تفتح اللعبة في نافذة مستقلة تلقائيًا بدون تثبيت أي برامج).
 3. **macOS / Linux:** شغّل `./Play_Weather_Sandbox_2D.sh`.
 
