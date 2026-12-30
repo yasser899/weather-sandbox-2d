@@ -154,6 +154,10 @@ void main()
 
   float airDensityFactor = clamp(1.0 - texCoord.y, 0., 1.);
 
+  if (any(isnan(ambientLight)) || any(isinf(ambientLight))) {
+    ambientLight = vec3(0.0);
+  }
+  ambientLight = clamp(ambientLight, vec3(0.0), vec3(2.0));
   finalColor += ambientLight * 0.1 * airDensityFactor / standardSunBrightness;
 
   finalColor += airplaneLights;

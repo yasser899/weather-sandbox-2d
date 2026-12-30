@@ -37,6 +37,9 @@ uniform float dryLapse;
 
 void main()
 {
+  light = vec4(0.0);
+  reflectedLight = vec4(0.0);
+
   if (fragCoord.y >= resolution.y - 1.)
     light = vec4(sunIntensity, 0, 0, 0); // at top: full sun, no IR
   else {
@@ -173,4 +176,9 @@ void main()
       }
     }
   }
+  if (any(isnan(reflectedLight.rgb)) || any(isinf(reflectedLight.rgb))) {
+    reflectedLight.rgb = vec3(0.0);
+  }
+  reflectedLight.rgb = clamp(reflectedLight.rgb, vec3(0.0), vec3(2.0));
+  reflectedLight.a = 1.0;
 }

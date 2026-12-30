@@ -1152,6 +1152,10 @@ void main()
   }
 
   vec3 ambientLight = texture(ambientLightTex, texCoord).rgb;
+  if (any(isnan(ambientLight)) || any(isinf(ambientLight))) {
+    ambientLight = vec3(0.0);
+  }
+  ambientLight = clamp(ambientLight, vec3(0.0), vec3(2.0));
 
   onLight += ambientLight * 0.22 * pow(1. - clamp(-texCoord.y * 15., 0., 1.), 2.5);
 
