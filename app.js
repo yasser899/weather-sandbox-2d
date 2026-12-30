@@ -2254,7 +2254,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   await setLoadingBar();
 
   // Start fetching shader bundle + texture images immediately in background while UI initializes
-  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg19', {cache : 'no-store'})
+  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg20', {cache : 'no-store'})
     .then((r) => r.ok ? r.json() : null)
     .catch(() => null);
   const _preloadedImagesPromise = Promise.all([
@@ -7747,6 +7747,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   const uLoc_pdisp_view = gl.getUniformLocation(precipDisplayProgram, 'view');
   const uLoc_pdisp_iterNum = gl.getUniformLocation(precipDisplayProgram, 'iterNum');
   const uLoc_pdisp_minShadowLight = gl.getUniformLocation(precipDisplayProgram, 'minShadowLight');
+  const uLoc_pdisp_sunAngle = gl.getUniformLocation(precipDisplayProgram, 'sunAngle');
   const uLoc_pdisp_dpr = gl.getUniformLocation(precipDisplayProgram, 'dpr');
   const uLoc_pdisp_fallSpeed = gl.getUniformLocation(precipDisplayProgram, 'fallSpeed');
   const uLoc_pdisp_wrapX = gl.getUniformLocation(precipDisplayProgram, 'wrapX');
@@ -8972,6 +8973,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
         gl.uniform3f(uLoc_pdisp_view, cam.curXpos, cam.curYpos, cam.curZoom);
         gl.uniform1f(uLoc_pdisp_iterNum, iterNum);
         gl.uniform1f(uLoc_pdisp_minShadowLight, minShadowLight);
+        gl.uniform1f(uLoc_pdisp_sunAngle, (guiControls.sunAngle - 90.0) * degToRad);
         gl.uniform1f(uLoc_pdisp_dpr, canvasDpr);
         gl.uniform1f(uLoc_pdisp_fallSpeed, guiControls.fallSpeed);
         gl.uniform1f(uLoc_pdisp_wrapX, guiControls.wrapHorizontally ? 1.0 : 0.0);

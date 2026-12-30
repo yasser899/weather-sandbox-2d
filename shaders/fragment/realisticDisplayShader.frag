@@ -101,33 +101,33 @@ float evalSnowDriftNoise(float worldX)
 // Unified continuous snow blanket thickness across wall skin, air SDF cushion, and mountain peaks
 float evalSnowThickness(float snowVal, float slushAmt, float slopeSteep, float worldX)
 {
-  float snowNorm = clamp(snowVal / fullWhiteSnowHeight, 0.0, 2.4);
-  if (snowNorm <= 0.004)
+  float snowNorm = clamp(snowVal / fullWhiteSnowHeight, 0.0, 2.8);
+  if (snowNorm <= 0.003)
     return 0.0;
   float drift = evalSnowDriftNoise(worldX);
-  float slushCompact = mix(1.0, 0.58, clamp(slushAmt, 0.0, 1.0));
-  float slopeHold = mix(1.0, 0.58, clamp(slopeSteep, 0.0, 1.0));
-  return clamp(pow(max(snowNorm, 1e-6), 0.70) * 0.34, 0.0, 0.52) * drift * slushCompact * slopeHold;
+  float slushCompact = mix(1.0, 0.56, clamp(slushAmt, 0.0, 1.0));
+  float slopeHold = mix(1.0, 0.52, clamp(slopeSteep, 0.0, 1.0));
+  return clamp(pow(max(snowNorm, 1e-6), 0.62) * 0.62, 0.0, 0.92) * drift * slushCompact * slopeHold;
 }
 
-// Physically differentiated dry fresh snow, compacted snowpack, and wet slush albedo with sunlit sparkle
+// Physically differentiated dry fresh snow, compacted snowpack, and wet slush albedo with cool-blue shadow troughs & sunlit sparkle
 vec3 evalSnowAlbedo(float snowNorm, float slushAmt, float distNorm, float microGrain)
 {
-  float compactAmt = smoothstep(0.60, 1.85, snowNorm);
-  vec3 freshDryTop = vec3(0.95, 0.975, 1.0);
-  vec3 freshDryBase = vec3(0.62, 0.71, 0.84);
-  vec3 compactTop = vec3(0.84, 0.89, 0.95);
-  vec3 compactBase = vec3(0.50, 0.60, 0.74);
-  vec3 slushTop = vec3(0.60, 0.69, 0.80);
-  vec3 slushBase = vec3(0.36, 0.44, 0.54);
+  float compactAmt = smoothstep(0.55, 1.85, snowNorm);
+  vec3 freshDryTop = vec3(0.97, 0.985, 1.0);
+  vec3 freshDryBase = vec3(0.46, 0.58, 0.76);
+  vec3 compactTop = vec3(0.86, 0.91, 0.96);
+  vec3 compactBase = vec3(0.40, 0.52, 0.69);
+  vec3 slushTop = vec3(0.62, 0.71, 0.82);
+  vec3 slushBase = vec3(0.32, 0.40, 0.51);
 
-  float crestCurve = smoothstep(0.0, 1.0, pow(clamp(distNorm, 1e-6, 1.0), 0.78));
-  vec3 dryCol = mix(mix(freshDryBase, freshDryTop, crestCurve), mix(compactBase, compactTop, crestCurve), compactAmt * 0.62);
+  float crestCurve = smoothstep(0.0, 1.0, pow(clamp(distNorm, 1e-6, 1.0), 0.72));
+  vec3 dryCol = mix(mix(freshDryBase, freshDryTop, crestCurve), mix(compactBase, compactTop, crestCurve), compactAmt * 0.58);
   vec3 wetCol = mix(slushBase, slushTop, crestCurve);
-  vec3 col = mix(dryCol, wetCol, clamp(slushAmt * 0.85, 0.0, 1.0));
-  // Subtle micro-crystalline glint on top crust of cold dry snow
-  float sparkle = smoothstep(0.92, 0.995, microGrain) * crestCurve * (1.0 - slushAmt) * 0.14;
-  return col * mix(0.93, 1.05, microGrain) + vec3(sparkle);
+  vec3 col = mix(dryCol, wetCol, clamp(slushAmt * 0.82, 0.0, 1.0));
+  float sunSparkleGate = smoothstep(0.28, 0.82, lightIntensity);
+  float sparkle = smoothstep(0.90, 0.992, microGrain) * crestCurve * (1.0 - slushAmt) * sunSparkleGate * 0.22;
+  return col * mix(0.91, 1.06, microGrain) + vec3(sparkle);
 }
 
 vec3 getWallColorEx(float depth, float surfDepth, float slopeSteep, float slopeDir, float airRainAbove, vec4 surfState, float wallVeg, float surfSnowVal)
@@ -150,143 +150,139 @@ vec3 getWallColorEx(float depth, float surfDepth, float slopeSteep, float slopeD
   float surfHail = clamp(surfState[SURF_HAIL], 0.0, 20.0);
   float surfRunoff = clamp(surfState[SURF_RUNOFF], 0.0, 1.0);
 
-  // Soft, terrain-hugging snow cover blended organically into underlying soil/grass (no geometric ribbon/triangle seams)
-  float snowNorm = clamp(surfSnowVal / fullWhiteSnowHeight, 0.0, 2.2);
+  // Soft, pillowy, terrain-hugging snow cover with damp melt border into soil/grass
+  float snowNorm = clamp(surfSnowVal / fullWhiteSnowHeight, 0.0, 2.8);
   float snowMask = 0.0;
-  if (snowNorm > 0.004 && surfDepth < 0.98) {
+  if (snowNorm > 0.003 && surfDepth < 0.99) {
     float driftNoise = evalSnowDriftNoise(fragCoord.x);
-    float slopeHold = mix(1.0, 0.72, clamp(slopeSteep, 0.0, 1.0));
-    float maxSkin = mix(0.22, 0.72, clamp(pow(max(snowNorm, 1e-6), 0.65), 0.0, 1.0)) * slopeHold * driftNoise;
-    float skinMask = 1.0 - smoothstep(maxSkin * 0.10, maxSkin + max(cellPx * 1.15, 0.16), surfDepth);
-    float coverStrength = smoothstep(0.02, 0.32, pow(max(snowNorm, 1e-6), 0.62) * driftNoise * slopeHold);
+    float slopeHold = mix(1.0, 0.66, clamp(slopeSteep, 0.0, 1.0));
+    float maxSkin = mix(0.28, 0.88, clamp(pow(max(snowNorm, 1e-6), 0.58), 0.0, 1.0)) * slopeHold * driftNoise;
+    // Subtle dark damp melt rim just beneath thin/melting snow
+    float dampRim = (1.0 - smoothstep(maxSkin * 0.45, maxSkin + 0.34, surfDepth)) * mix(0.45, 0.82, surfSlush);
+    col *= mix(1.0, 0.68, dampRim * smoothstep(0.01, 0.25, snowNorm));
+    float skinMask = 1.0 - smoothstep(maxSkin * 0.14, maxSkin + max(cellPx * 1.15, 0.18), surfDepth);
+    float coverStrength = smoothstep(0.015, 0.26, pow(max(snowNorm, 1e-6), 0.56) * driftNoise * slopeHold);
     snowMask = clamp(coverStrength * skinMask, 0.0, 1.0);
     float microGrain = texture(noiseTex, vec2(fragCoord.x * 0.42, surfDepth * 0.85)).r;
     float distNorm = clamp(1.0 - surfDepth / max(maxSkin, 0.18), 0.0, 1.0);
     vec3 snowCol = evalSnowAlbedo(snowNorm, surfSlush, distNorm, microGrain);
     col = mix(col, snowCol, snowMask);
-    // Subtle wet sky-glint sheen on partially melted slushy snow
-    if (surfSlush > 0.14 && surfDepth < 0.38) {
-      onLight += vec3(0.76, 0.85, 0.96) * snowMask * surfSlush * (1.0 - smoothstep(0.0, 0.34, surfDepth)) * (0.04 + 0.11 * lightIntensity);
+    if (surfSlush > 0.12 && surfDepth < 0.44) {
+      onLight += vec3(0.76, 0.85, 0.96) * snowMask * surfSlush * (1.0 - smoothstep(0.0, 0.40, surfDepth)) * (0.05 + 0.14 * lightIntensity);
     }
   }
 
-  // Distinct scattered hailstones nestled directly into the terrain surface (shows wet ground gaps — NEVER reads as snow!)
-  if (surfHail > 0.04 && surfDepth < 0.62) {
-    float hailAmt = smoothstep(0.04, 1.35, surfHail);
-    float hailBand = 1.0 - smoothstep(0.0, mix(0.28, 0.56, hailAmt), surfDepth);
+  // Distinct scattered hailstones nestled directly into the terrain surface (wet ground gaps + crisp contact shadows)
+  if (surfHail > 0.025 && surfDepth < 0.78) {
+    float hailAmt = smoothstep(0.025, 1.05, surfHail);
+    float hailBand = 1.0 - smoothstep(0.0, mix(0.36, 0.72, hailAmt), surfDepth);
     // Dampened ground beneath melting hailstones
-    col *= mix(1.0, 0.74, hailAmt * hailBand * 0.55);
+    col *= mix(1.0, 0.66, hailAmt * hailBand * 0.62);
 
-    // Two overlapping 2D scattered stone fields in continuous surface-hugging coordinates (flat + slopes)
     float stoneLayer = 0.0;
     float stoneShade = 0.5;
     float stoneShadow = 0.0;
-    float hBaseScale = mix(3.2, 1.85, smoothstep(0.45, 1.45, cellPx));
+    float hBaseScale = mix(2.35, 1.35, smoothstep(0.40, 1.45, cellPx));
     for (int l = 0; l < 2; l++) {
-      float sc = (l == 0) ? hBaseScale : (hBaseScale * 1.48);
-      vec2 hg = vec2(fragCoord.x * sc + float(l) * 13.7, surfDepth * sc * 1.15 + float(l) * 7.3);
+      float sc = (l == 0) ? hBaseScale : (hBaseScale * 1.42);
+      vec2 hg = vec2(fragCoord.x * sc + float(l) * 13.7, surfDepth * sc * 1.10 + float(l) * 7.3);
       vec2 hcid = floor(hg);
       vec2 hf = fract(hg) - 0.5;
       float hh1 = random2d(hcid * 1.37 + vec2(3.7, 8.9 + float(l) * 5.1));
       float hh2 = random2d(hcid * 2.13 + vec2(11.3, 2.1 + float(l) * 9.7));
-      // Scattered natural density: gaps remain visible between stones even during heavy storms
-      if (hh1 < mix(0.20, 0.76, hailAmt)) {
-        vec2 off = vec2(hh2 - 0.5, hh1 - 0.5) * 0.28;
+      if (hh1 < mix(0.24, 0.82, hailAmt)) {
+        vec2 off = vec2(hh2 - 0.5, hh1 - 0.5) * 0.26;
         vec2 sRel = hf - off;
-        // Gradual melt-shrink proportional to hailAmt
-        float stoneR = mix(0.14, 0.26, hh2) * mix(0.75, 1.08, hailAmt);
+        float stoneR = mix(0.17, 0.30, hh2) * mix(0.78, 1.12, hailAmt);
         float ang = atan(sRel.y, sRel.x) + hh1 * 6.28318;
         float lump = 1.0 + 0.14 * cos(3.0 * ang + hh2 * 6.28) + 0.08 * cos(5.0 * ang + hh1 * 6.28);
         float effR = length(sRel) / lump;
-        float aa = clamp(cellPx * 0.16, 0.04, 0.11);
-        float sh = (1.0 - smoothstep(stoneR * 0.45, stoneR + aa * 1.4, length(sRel + vec2(0.0, stoneR * 0.42)))) * hailBand;
-        float st = (1.0 - smoothstep(stoneR * 0.42, stoneR + aa, effR)) * hailBand;
+        float aa = clamp(cellPx * 0.16, 0.04, 0.12);
+        float sh = (1.0 - smoothstep(stoneR * 0.42, stoneR + aa * 1.6, length(sRel + vec2(0.0, stoneR * 0.48)))) * hailBand;
+        float st = (1.0 - smoothstep(stoneR * 0.38, stoneR + aa, effR)) * hailBand;
         if (st > stoneLayer) {
           stoneLayer = st;
-          stoneShade = clamp(0.50 + sRel.y * 2.6 - sRel.x * 0.9, 0.0, 1.0);
+          stoneShade = clamp(0.48 + sRel.y * 2.6 - sRel.x * 0.9, 0.0, 1.0);
         }
         stoneShadow = max(stoneShadow, sh);
       }
     }
-    col *= mix(1.0, 0.66, stoneShadow * 0.56 * (1.0 - stoneLayer * 0.65));
+    col *= mix(1.0, 0.56, stoneShadow * 0.65 * (1.0 - stoneLayer * 0.70));
     if (stoneLayer > 0.02) {
-      vec3 iceCol = mix(vec3(0.72, 0.83, 0.95), vec3(0.98, 0.995, 1.0), stoneShade);
+      vec3 iceCol = mix(vec3(0.68, 0.80, 0.94), vec3(0.98, 0.995, 1.0), stoneShade);
       col = mix(col, iceCol, stoneLayer * 0.96);
-      onLight += vec3(0.90, 0.96, 1.0) * stoneLayer * (0.12 + 0.22 * lightIntensity);
+      onLight += vec3(0.86, 0.94, 1.0) * stoneLayer * (0.08 + 0.22 * lightIntensity);
     }
   }
 
   // Clear glassy freezing-rain glaze ice sheen (distinct from opaque white snow!)
-  if (surfGlaze > 0.05 && surfDepth < 0.38 && snowMask < 0.85) {
-    float glazeAmt = smoothstep(0.05, 1.4, surfGlaze) * (1.0 - smoothstep(0.0, 0.34, surfDepth)) * (1.0 - snowMask * 0.65);
-    col = mix(col, col * 0.80 + vec3(0.18, 0.28, 0.38), glazeAmt * 0.48);
+  if (surfGlaze > 0.05 && surfDepth < 0.42 && snowMask < 0.85) {
+    float glazeAmt = smoothstep(0.05, 1.3, surfGlaze) * (1.0 - smoothstep(0.0, 0.38, surfDepth)) * (1.0 - snowMask * 0.65);
+    col = mix(col, col * 0.78 + vec3(0.20, 0.32, 0.44), glazeAmt * 0.52);
     float glazeGlint = pow(max(cos(sunAngle), 0.22), 1.15) * lightIntensity;
-    onLight += vec3(0.82, 0.93, 1.0) * glazeAmt * (0.12 + 0.32 * glazeGlint);
+    onLight += vec3(0.82, 0.93, 1.0) * glazeAmt * (0.14 + 0.34 * glazeGlint);
   }
 
   // Wet-surface darkening, reflective basin puddles with expanding raindrop ripples, and animated downhill runoff streams
-  if (surfDepth < 0.95 && snowMask < 0.88) {
-    float wetness = clamp(smoothstep(12.0, 44.0, water[SOIL_MOISTURE]) * 0.66 + smoothstep(0.004, 0.09, airRainAbove) * 0.78 + surfRunoff * 0.98, 0.0, 1.0);
+  if (surfDepth < 0.96 && snowMask < 0.88) {
+    float wetness = clamp(smoothstep(10.0, 40.0, water[SOIL_MOISTURE]) * 0.72 + smoothstep(0.003, 0.075, airRainAbove) * 0.86 + surfRunoff * 1.0, 0.0, 1.0);
     wetness *= (1.0 - snowMask);
     if (wetness > 0.01) {
-      float surfaceSkin = 1.0 - smoothstep(0.0, 0.86, surfDepth);
-      col *= mix(1.0, 0.50, wetness * surfaceSkin);
+      float surfaceSkin = 1.0 - smoothstep(0.0, 0.90, surfDepth);
+      col *= mix(1.0, 0.44, wetness * surfaceSkin);
 
-      float topSheen = 1.0 - smoothstep(0.0, 0.44, surfDepth);
-      float bareFactor = mix(1.32, 0.74, min(wallVeg / 60.0, 1.0));
+      float topSheen = 1.0 - smoothstep(0.0, 0.52, surfDepth);
+      float bareFactor = mix(1.36, 0.78, min(wallVeg / 60.0, 1.0));
       float sunGlint = pow(max(cos(sunAngle), 0.20), 1.25) * lightIntensity;
-      float wetReflect = wetness * topSheen * bareFactor * (0.10 + 0.28 * sunGlint);
-      onLight += vec3(0.74, 0.88, 1.0) * wetReflect;
+      float wetReflect = wetness * topSheen * bareFactor * (0.12 + 0.34 * sunGlint);
+      onLight += vec3(0.70, 0.85, 1.0) * wetReflect;
 
       // Real standing puddles pooled in flatter terrain basins where SURF_RUNOFF collected
-      float flatFactor = 1.0 - smoothstep(0.14, 0.52, slopeSteep);
-      float puddleSupply = smoothstep(0.04, 0.34, surfRunoff) * 1.05 + smoothstep(24.0, 54.0, water[SOIL_MOISTURE]) * 0.48;
-      float puddleMaskRaw = clamp(puddleSupply, 0.0, 1.0) * flatFactor * (1.0 - smoothstep(0.0, 0.64, surfDepth));
+      float flatFactor = 1.0 - smoothstep(0.14, 0.54, slopeSteep);
+      float puddleSupply = smoothstep(0.025, 0.28, surfRunoff) * 1.15 + smoothstep(20.0, 50.0, water[SOIL_MOISTURE]) * 0.55;
+      float puddleMaskRaw = clamp(puddleSupply, 0.0, 1.0) * flatFactor * (1.0 - smoothstep(0.0, 0.70, surfDepth));
       if (puddleMaskRaw > 0.02) {
-        float basinNoise = texture(noiseTex, vec2(fragCoord.x * 0.038, 0.19)).r;
-        float puddleField = basinNoise + puddleMaskRaw * 0.60;
-        // Dark soaked halo rim around puddle perimeter
-        float soakedRim = smoothstep(0.12, 0.32, puddleField) * (1.0 - smoothstep(0.32, 0.62, puddleField)) * puddleMaskRaw;
-        col *= mix(1.0, 0.62, soakedRim * 0.85);
-        float puddleMask = smoothstep(0.22, 0.56, puddleField) * puddleMaskRaw;
+        float basinNoise = texture(noiseTex, vec2(fragCoord.x * 0.036, 0.19)).r;
+        float puddleField = basinNoise + puddleMaskRaw * 0.68;
+        float soakedRim = smoothstep(0.10, 0.30, puddleField) * (1.0 - smoothstep(0.30, 0.60, puddleField)) * puddleMaskRaw;
+        col *= mix(1.0, 0.56, soakedRim * 0.88);
+        float puddleMask = smoothstep(0.18, 0.52, puddleField) * puddleMaskRaw;
         if (puddleMask > 0.01) {
-          float waterDepthGrad = smoothstep(0.0, 0.42, surfDepth);
-          vec3 puddleDeep = mix(vec3(0.10, 0.24, 0.42), vec3(0.24, 0.46, 0.68), clamp(lightIntensity, 0.0, 1.0));
-          vec3 puddleSky = mix(vec3(0.22, 0.42, 0.66), vec3(0.56, 0.78, 0.96), clamp(lightIntensity, 0.0, 1.0));
+          float waterDepthGrad = smoothstep(0.0, 0.46, surfDepth);
+          vec3 puddleDeep = mix(vec3(0.08, 0.20, 0.36), vec3(0.22, 0.44, 0.66), clamp(lightIntensity, 0.0, 1.0));
+          vec3 puddleSky = mix(vec3(0.24, 0.44, 0.68), vec3(0.60, 0.80, 0.98), clamp(lightIntensity, 0.0, 1.0));
           vec3 puddleCol = mix(puddleSky, puddleDeep, waterDepthGrad * 0.55);
-          // Multi-ring animated raindrop impact ripples ONLY during active rainfall
           float ripple = 0.0;
-          if (airRainAbove > 0.004) {
-            float rt = mod(iterNum, 4096.0) * 0.22;
+          if (airRainAbove > 0.003) {
+            float rt = mod(iterNum, 4096.0) * 0.24;
             float r1 = sin(fragCoord.x * 11.5 - rt + basinNoise * 16.0) * sin(fragCoord.x * 6.2 + rt * 0.91);
             float r2 = sin(fragCoord.x * 18.0 + rt * 1.15 + basinNoise * 9.0);
-            ripple = smoothstep(0.32, 0.92, r1 * 0.72 + r2 * 0.28) * smoothstep(0.004, 0.08, airRainAbove);
+            ripple = smoothstep(0.28, 0.90, r1 * 0.72 + r2 * 0.28) * smoothstep(0.003, 0.065, airRainAbove);
           }
-          // Calm ambient shimmer on standing puddles even right after rain stops
           float slowShimmer = sin(fragCoord.x * 4.5 + mod(iterNum, 4096.0) * 0.04) * 0.04 + 0.04;
-          col = mix(col, puddleCol, puddleMask * 0.90);
-          onLight += vec3(0.80, 0.92, 1.0) * puddleMask * (0.16 + 0.30 * lightIntensity + ripple * 0.38 + slowShimmer);
+          col = mix(col, puddleCol, puddleMask * 0.92);
+          onLight += vec3(0.80, 0.92, 1.0) * puddleMask * (0.18 + 0.34 * lightIntensity + ripple * 0.44 + slowShimmer);
         }
       }
 
       // Animated downhill water runoff streams/sheets cascading along actively wet slopes
       float slopeAbs = abs(slopeDir);
-      if (slopeAbs > 0.10 && surfRunoff > 0.025 && surfDepth < 0.52) {
+      if (slopeAbs > 0.10 && surfRunoff > 0.02 && surfDepth < 0.58) {
         float tFlow = mod(iterNum, 4096.0);
         float downhill = fragCoord.x * sign(slopeDir);
         float flowNoise = texture(noiseTex, vec2(fragCoord.x * 0.085, 0.61)).r;
-        float speedScale = mix(0.22, 0.44, smoothstep(0.10, 0.70, slopeAbs));
+        float speedScale = mix(0.24, 0.48, smoothstep(0.10, 0.70, slopeAbs));
         float w1 = sin(downhill * 9.0 - tFlow * speedScale + flowNoise * 6.28318);
         float w2 = sin(downhill * 19.0 - tFlow * (speedScale * 1.62) + 1.9);
         float w3 = sin(downhill * 31.0 - tFlow * (speedScale * 2.1) + flowNoise * 12.0);
-        float streamBody = smoothstep(0.16, 0.85, w1 * 0.55 + w2 * 0.30 + w3 * 0.15);
-        float foamCrest = smoothstep(0.76, 0.97, w1 * 0.50 + w2 * 0.50) * smoothstep(0.25, 0.75, slopeAbs);
-        float skinBand = 1.0 - smoothstep(0.0, 0.48, surfDepth);
-        float runoffAmt = smoothstep(0.025, 0.22, surfRunoff) * smoothstep(0.10, 0.62, slopeAbs);
+        float streamBody = smoothstep(0.12, 0.82, w1 * 0.55 + w2 * 0.30 + w3 * 0.15);
+        float foamCrest = smoothstep(0.72, 0.96, w1 * 0.50 + w2 * 0.50) * smoothstep(0.22, 0.72, slopeAbs);
+        float skinBand = 1.0 - smoothstep(0.0, 0.54, surfDepth);
+        float runoffAmt = smoothstep(0.02, 0.19, surfRunoff) * smoothstep(0.10, 0.58, slopeAbs);
         float runoff = streamBody * skinBand * runoffAmt;
-        vec3 streamCol = mix(vec3(0.28, 0.50, 0.74), vec3(0.84, 0.94, 1.0), foamCrest * 0.65);
-        col = mix(col, streamCol, runoff * 0.68);
-        onLight += vec3(0.80, 0.92, 1.0) * (runoff * (0.14 + 0.26 * lightIntensity) + foamCrest * skinBand * runoffAmt * 0.24);
+        vec3 streamCol = mix(vec3(0.26, 0.48, 0.72), vec3(0.86, 0.95, 1.0), foamCrest * 0.72);
+        col = mix(col, streamCol, runoff * 0.74);
+        onLight += vec3(0.80, 0.92, 1.0) * (runoff * (0.16 + 0.30 * lightIntensity) + foamCrest * skinBand * runoffAmt * 0.28);
       }
     }
   }
@@ -537,23 +533,22 @@ vec4 computeAirColor()
 
   // Subtle continuous atmospheric precipitation veil beneath actively precipitating clouds
   // (All individual raindrops, snowflakes, sleet, graupel, and hailstones are rendered by the real GPU particle simulation)
-  if (precip > 0.008) {
-    float shaftFade = smoothstep(0.008, 0.09, precip) * (1.0 - smoothstep(0.35, 1.35, cloudwater) * 0.65);
+  if (precip > 0.006) {
+    float shaftFade = smoothstep(0.006, 0.075, precip) * (1.0 - smoothstep(0.18, 0.95, cloudwater) * 0.55);
     float windShear = clamp(base[VX] * 8.5, -1.2, 1.2);
-    // Very soft wind-aligned atmospheric streakiness (never dots, never grid boxes, never repeating jumps)
     float streakCoord = (fragCoord.x - fragCoord.y * windShear) * 0.085;
     float sLo = texture(noiseTex, vec2(streakCoord, 0.31)).r;
     float sHi = texture(noiseTex, vec2(streakCoord * 2.4 + 0.37, 0.77)).r;
-    float veilTex = mix(0.68, 1.18, sLo * 0.65 + sHi * 0.35);
+    float veilTex = mix(0.65, 1.22, sLo * 0.65 + sHi * 0.35);
 
-    vec3 rainVeil = vec3(0.56, 0.66, 0.79);
-    vec3 snowVeil = vec3(0.82, 0.87, 0.94);
-    vec3 hailVeil = vec3(0.62, 0.71, 0.82);
+    vec3 rainVeil = vec3(0.52, 0.63, 0.76);
+    vec3 snowVeil = vec3(0.78, 0.84, 0.92);
+    vec3 hailVeil = vec3(0.58, 0.68, 0.80);
     vec3 veilCol = rainVeil * wRain + snowVeil * wSnow + mix(rainVeil, snowVeil, 0.55) * wPellet + hailVeil * wHail;
     float vSum = max(wRain + wSnow + wPellet + wHail, 1e-4);
     veilCol /= vSum;
 
-    float veilAmt = clamp(smoothstep(0.012, 0.45, precip) * 0.20 * veilTex * shaftFade, 0.0, 0.28);
+    float veilAmt = clamp(smoothstep(0.008, 0.38, precip) * 0.26 * veilTex * shaftFade, 0.0, 0.34);
     if (veilAmt > 0.002) {
       float newOp = 1.0 - (1.0 - opacity) * (1.0 - veilAmt);
       color = (color * opacity * (1.0 - veilAmt) + veilCol * veilAmt) / max(newOp, 1e-4);
@@ -1057,16 +1052,26 @@ void main()
           }
         }
 
-        // Subtle slope-responsive rain splashes strictly above ground (NEVER run during predominantly snowy precip)
+        // Subtle slope-responsive rain splashes & hail impact flecks strictly above ground
         float splashSnowAtten = 1.0 - smoothstep(1.0, 4.5, surfaceSnow) * (1.0 - clamp(surfStateBelow[SURF_SLUSH], 0.0, 1.0));
         float splashPhaseGate = 1.0 - smoothstep(0.20, 0.35, snowShareG);
-        if (airRainCell > 0.012 && snowShareG < 0.35 && wallX0Ym[TYPE] != WALLTYPE_WATER && splashSnowAtten * splashPhaseGate > 0.02) {
+        if (airRainCell > 0.010 && snowShareG < 0.35 && wallX0Ym[TYPE] != WALLTYPE_WATER && splashSnowAtten * splashPhaseGate > 0.02) {
           float splash = evalGroundRainSplash(localX, localY, surfY, surfN, leftSlope, rightSlope, airRainCell, splashSnowAtten * splashPhaseGate);
           if (splash > 0.005) {
-            float splashAlpha = clamp(splash * 0.65, 0.0, 0.76);
-            vec3 splashTint = vec3(0.86, 0.93, 1.0);
+            float splashAlpha = clamp(splash * 0.72, 0.0, 0.80);
+            vec3 splashTint = mix(vec3(0.70, 0.80, 0.92), vec3(0.92, 0.97, 1.0), clamp(lightIntensity, 0.0, 1.0));
             float newOp = 1.0 - (1.0 - opacity) * (1.0 - splashAlpha);
             color = (color * opacity * (1.0 - splashAlpha) + splashTint * splashAlpha) / max(newOp, 1e-4);
+            opacity = newOp;
+          }
+        }
+        if (airHailCell > 0.008 && wallX0Ym[TYPE] != WALLTYPE_WATER) {
+          float hBounce = evalGroundRainSplash(localX, localY, surfY, surfN, leftSlope, rightSlope, airHailCell * 1.65, 1.0);
+          if (hBounce > 0.008) {
+            float hAlpha = clamp(hBounce * 0.78, 0.0, 0.84);
+            vec3 hTint = mix(vec3(0.76, 0.86, 0.96), vec3(0.98, 0.995, 1.0), clamp(lightIntensity, 0.0, 1.0));
+            float newOp = 1.0 - (1.0 - opacity) * (1.0 - hAlpha);
+            color = (color * opacity * (1.0 - hAlpha) + hTint * hAlpha) / max(newOp, 1e-4);
             opacity = newOp;
           }
         }

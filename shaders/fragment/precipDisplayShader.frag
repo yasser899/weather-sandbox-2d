@@ -8,7 +8,9 @@ in vec2 v_velDir;
 in float v_speedNorm;
 in float v_seed;
 in float v_shapeSeed;
-in float v_light;
+in vec3 v_lightCol;
+in float v_fogAmt;
+in vec3 v_fogCol;
 in float v_twC;
 in float v_visFade;
 
@@ -21,166 +23,158 @@ out vec4 fragmentColor;
 
 void main()
 {
-  if (!(mass_out[WATER] >= 0.0) || !(v_visFade >= 0.01) || isnan(v_light) || isinf(v_light))
+  if (!(mass_out[WATER] >= 0.0) || !(v_visFade >= 0.01) || any(isnan(v_lightCol)) || any(isinf(v_lightCol)))
     discard;
 
   vec2 uv = gl_PointCoord * 2.0 - 1.0; // (+y is downward toward ground)
   float totalMass = max(mass_out[WATER] + mass_out[ICE], 0.0);
   float iceFrac = mass_out[ICE] / max(totalMass, 1e-5);
-  float baseAlpha = clamp(0.24 + totalMass * 0.24, 0.20, 0.88) * v_visFade;
+  // Lighter, airier overall opacity so dense precipitation looks silky and atmospheric instead of opaque chalk dots
+  float baseAlpha = clamp(0.14 + totalMass * 0.16, 0.11, 0.56) * v_visFade;
+  float fogSoften = 1.0 - v_fogAmt * 0.42;
 
   if (density_out >= 1.05) {
     // 1. Convective Hail (1.05..1.95) & Bouncing/Rolling Hail (>= 2.0)
-    // Solid irregular faceted glacial ice stone — never morphs or distorts across bounce/fall
     vec2 velDir = normalize(v_velDir);
     vec2 acrossDir = vec2(-velDir.y, velDir.x);
     float along = dot(uv, velDir);
     float across = abs(dot(uv, acrossDir));
 
-    // Slight smooth rotation tied to real fall distance (never jittery mod jumps!)
     float rotPhase = position_out.y * mix(-9.0, 9.0, v_seed) + position_out.x * 4.0 + v_shapeSeed * 6.28318;
     float r = length(uv);
     float ang = atan(uv.y, uv.x) + rotPhase;
-    float lump = 1.0 + 0.14 * cos(3.0 * ang + v_seed * 9.4)
-                     + 0.09 * cos(5.0 * ang + v_shapeSeed * 15.7)
-                     + 0.05 * cos(2.0 * ang + v_seed * 4.1);
-    float stoneR = (density_out >= 2.0) ? 0.82 : mix(0.68, 0.56, v_speedNorm * 0.6);
+    float lump = 1.0 + 0.13 * cos(3.0 * ang + v_seed * 9.4)
+                     + 0.08 * cos(5.0 * ang + v_shapeSeed * 15.7)
+                     + 0.04 * cos(2.0 * ang + v_seed * 4.1);
+    float stoneR = (density_out >= 2.0) ? 0.78 : mix(0.64, 0.52, v_speedNorm * 0.55);
     float effR = r / (lump * stoneR);
 
-    float stoneAlpha = (1.0 - smoothstep(0.68, 1.0, effR)) * clamp(baseAlpha * 1.40, 0.58, 0.96);
+    float stoneAlpha = (1.0 - smoothstep(0.55, 1.0, effR)) * clamp(baseAlpha * 1.48, 0.28, 0.80) * fogSoften;
 
-    // Subtle translucent speed streak behind fast falling hailstones only (never on bouncing stones)
     float trailAlpha = 0.0;
-    if (density_out < 2.0 && v_speedNorm > 0.25 && along < 0.0 && along > -0.96) {
-      float tT = clamp(-along / 0.96, 0.0, 1.0);
-      float tW = mix(0.28, 0.08, tT);
-      trailAlpha = (1.0 - smoothstep(0.0, tW, across)) * pow(max(1.0 - tT, 1e-6), 1.9) * v_speedNorm * 0.24 * baseAlpha;
+    if (density_out < 2.0 && v_speedNorm > 0.25 && along < 0.0 && along > -0.94) {
+      float tT = clamp(-along / 0.94, 0.0, 1.0);
+      float tW = mix(0.24, 0.06, tT);
+      trailAlpha = (1.0 - smoothstep(0.0, tW, across)) * pow(max(1.0 - tT, 1e-6), 2.1) * v_speedNorm * 0.20 * baseAlpha * fogSoften;
     }
 
     float alpha = max(stoneAlpha, trailAlpha);
-    if (alpha < 0.015)
+    if (alpha < 0.012)
       discard;
 
-    // Concentric glacial hail structure: dense milky-white core, blue-ice translucent shell, crisp specular glint
-    float core = 1.0 - smoothstep(0.0, 0.56, effR);
-    float glint = 1.0 - smoothstep(0.0, 0.34, length(uv - vec2(-0.18, -0.20) * stoneR));
-    float rimShade = smoothstep(0.45, 0.95, effR);
-    vec3 shellCol = mix(vec3(0.74, 0.85, 0.96), vec3(0.54, 0.68, 0.84), rimShade * 0.50);
-    vec3 stoneCol = mix(shellCol, vec3(0.96, 0.985, 1.0), clamp(core * 0.78 + glint * 0.58, 0.0, 1.0));
-    vec3 trailCol = vec3(0.80, 0.89, 0.97);
-    vec3 finalCol = mix(trailCol, stoneCol, smoothstep(0.05, 0.35, stoneAlpha)) * v_light;
+    float core = 1.0 - smoothstep(0.0, 0.52, effR);
+    float glint = 1.0 - smoothstep(0.0, 0.30, length(uv - vec2(-0.17, -0.19) * stoneR));
+    float rimShade = smoothstep(0.42, 0.95, effR);
+    vec3 shellCol = mix(vec3(0.70, 0.81, 0.93), vec3(0.48, 0.61, 0.76), rimShade * 0.55);
+    vec3 stoneCol = mix(shellCol, vec3(0.95, 0.98, 1.0), clamp(core * 0.72 + glint * 0.55, 0.0, 1.0));
+    vec3 trailCol = vec3(0.74, 0.83, 0.92);
+    vec3 litCol = mix(trailCol, stoneCol, smoothstep(0.05, 0.35, stoneAlpha)) * v_lightCol;
+    vec3 finalCol = mix(litCol, v_fogCol, v_fogAmt * 0.58);
     fragmentColor = vec4(finalCol, alpha);
   } else if (iceFrac >= 0.65 && density_out >= 0.78) {
-    // 2. Hard Translucent Sleet / Ice Pellet (crisp glassy bullet aligned to actual velocity)
+    // 2. Hard Translucent Sleet / Ice Pellet
     vec2 velDir = normalize(v_velDir);
     vec2 acrossDir = vec2(-velDir.y, velDir.x);
     float along = dot(uv, velDir);
     float across = dot(uv, acrossDir);
-    float stretch = mix(0.92, 0.68, v_speedNorm);
-    float r = length(vec2(across * 1.24, along * stretch));
+    float stretch = mix(0.90, 0.65, v_speedNorm);
+    float r = length(vec2(across * 1.28, along * stretch));
     if (r > 0.78)
       discard;
-    float alpha = (1.0 - smoothstep(0.42, 0.78, r)) * clamp(baseAlpha * 1.22, 0.36, 0.90);
-    float glint = 1.0 - smoothstep(0.0, 0.30, length(uv - vec2(-0.14, -0.18)));
-    vec3 sleetCol = mix(vec3(0.70, 0.86, 0.98), vec3(0.98, 1.0, 1.0), glint * 0.72) * v_light;
+    float alpha = (1.0 - smoothstep(0.32, 0.78, r)) * clamp(baseAlpha * 1.18, 0.20, 0.62) * fogSoften;
+    float glint = 1.0 - smoothstep(0.0, 0.28, length(uv - vec2(-0.14, -0.18)));
+    vec3 litCol = mix(vec3(0.68, 0.82, 0.94), vec3(0.96, 0.99, 1.0), glint * 0.65) * v_lightCol;
+    vec3 sleetCol = mix(litCol, v_fogCol, v_fogAmt * 0.62);
     fragmentColor = vec4(sleetCol, alpha);
   } else if (iceFrac >= 0.78 && density_out >= 0.48) {
-    // 3. Soft Opaque Rimed Graupel (rounded dimpled white pellet — distinct from snow & hail)
+    // 3. Soft Opaque Rimed Graupel
     float r = length(uv);
     float ang = atan(uv.y, uv.x) + v_seed * 6.28318 + position_out.y * 5.0;
-    float bump = 1.0 + 0.11 * cos(5.0 * ang + v_shapeSeed * 11.0) + 0.06 * cos(3.0 * ang);
+    float bump = 1.0 + 0.10 * cos(5.0 * ang + v_shapeSeed * 11.0) + 0.05 * cos(3.0 * ang);
     float effR = r / bump;
-    if (effR > 0.84)
+    if (effR > 0.86)
       discard;
-    float alpha = (1.0 - smoothstep(0.30, 0.84, effR)) * clamp(baseAlpha * 1.25, 0.38, 0.92);
-    float shade = 1.0 - smoothstep(0.0, 0.72, effR);
-    vec3 graupelCol = mix(vec3(0.84, 0.89, 0.95), vec3(0.98, 0.99, 1.0), shade) * v_light;
+    float alpha = (1.0 - smoothstep(0.20, 0.86, effR)) * clamp(baseAlpha * 1.15, 0.20, 0.60) * fogSoften;
+    float shade = 1.0 - smoothstep(0.0, 0.70, effR);
+    vec3 litCol = mix(vec3(0.80, 0.86, 0.92), vec3(0.96, 0.98, 1.0), shade) * v_lightCol;
+    vec3 graupelCol = mix(litCol, v_fogCol, v_fogAmt * 0.64);
     fragmentColor = vec4(graupelCol, alpha);
   } else if (iceFrac >= 0.14) {
-    // 4. Dry Snow vs Wet Snow — soft individually varied snowflakes (NO hard stars or glowing dust!)
-    // Smooth optical transition into heavier, denser, slightly wetter coalesced flakes as liquid fraction rises
+    // 4. Dry Snow vs Wet Snow — ultra-soft, airy, delicate flakes blended by cloud shadow & fog
     float r = length(uv);
     if (r > 0.98)
       discard;
 
     float wetAmt = clamp((1.0 - iceFrac) * 1.38, 0.0, 1.0);
-    // Smooth, slow natural tumble driven strictly by actual fall distance (never jittery!)
     float rot = v_seed * 6.28318 + position_out.y * mix(-7.5, 7.5, v_shapeSeed) + position_out.x * 2.0;
     float ang = atan(uv.y, uv.x) + rot;
 
-    // 3 natural soft flake families selected persistently by v_shapeSeed:
-    // soft powdery rounded flake, subtle rounded hexagonal crystal, asymmetric cluster
     float softLobe = 0.0;
     if (v_shapeSeed < 0.42) {
-      // Soft rounded powdery tuft
-      softLobe = 0.09 * cos(3.0 * ang + v_seed * 6.28) + 0.05 * cos(5.0 * ang);
+      softLobe = 0.08 * cos(3.0 * ang + v_seed * 6.28) + 0.04 * cos(5.0 * ang);
     } else if (v_shapeSeed < 0.72) {
-      // Subtle rounded hexagonal crystal (never a hard cartoon star)
-      softLobe = 0.09 * cos(6.0 * ang) + 0.04 * cos(3.0 * ang + v_seed * 6.28);
+      softLobe = 0.08 * cos(6.0 * ang) + 0.04 * cos(3.0 * ang + v_seed * 6.28);
     } else {
-      // Delicate asymmetric flake cluster
-      softLobe = 0.11 * cos(2.0 * ang + v_seed * 3.14) + 0.06 * cos(4.0 * ang + v_shapeSeed * 6.28);
+      softLobe = 0.10 * cos(2.0 * ang + v_seed * 3.14) + 0.05 * cos(4.0 * ang + v_shapeSeed * 6.28);
     }
-    // Melting wet snow clumps rounder & slightly denser
-    float petal = 1.0 + softLobe * mix(1.0, 0.40, wetAmt);
+    float petal = 1.0 + softLobe * mix(1.0, 0.42, wetAmt);
     float effR = r / petal;
 
-    // Clean, airy edge falloff so dense snow stays distinct rather than smearing into gray fog
-    float softEdge = 1.0 - smoothstep(mix(0.22, 0.30, wetAmt), 0.78, effR);
-    softEdge = pow(clamp(softEdge, 1e-6, 1.0), mix(1.25, 1.05, wetAmt));
-    float innerCore = 0.36 * (1.0 - smoothstep(0.0, 0.40, r));
-    float alpha = clamp(softEdge * 0.85 + innerCore, 0.0, 1.0) * clamp(baseAlpha * mix(1.08, 1.24, wetAmt), 0.24, mix(0.78, 0.86, wetAmt));
-    if (alpha < 0.015)
+    // Very soft Gaussian-like feathery radial falloff (no hard cotton balls or gravel!)
+    float softEdge = 1.0 - smoothstep(mix(0.05, 0.12, wetAmt), 0.86, effR);
+    softEdge = pow(clamp(softEdge, 1e-6, 1.0), mix(1.85, 1.45, wetAmt));
+    float innerCore = 0.22 * (1.0 - smoothstep(0.0, 0.38, r));
+    float alpha = clamp(softEdge * 0.78 + innerCore, 0.0, 1.0) * clamp(baseAlpha * mix(0.95, 1.15, wetAmt), 0.12, mix(0.46, 0.54, wetAmt)) * fogSoften;
+    if (alpha < 0.01)
       discard;
 
-    vec3 dryCol = mix(vec3(0.90, 0.94, 0.985), vec3(1.0, 1.0, 1.0), clamp(1.0 - r * 0.85, 0.0, 1.0));
-    vec3 wetCol = mix(vec3(0.76, 0.85, 0.94), vec3(0.95, 0.98, 1.0), clamp(1.0 - r * 0.72, 0.0, 1.0));
-    vec3 snowCol = mix(dryCol, wetCol, wetAmt * 0.68) * max(v_light, 0.72);
+    vec3 dryCol = mix(vec3(0.86, 0.91, 0.97), vec3(0.98, 0.99, 1.0), clamp(1.0 - r * 0.85, 0.0, 1.0));
+    vec3 wetCol = mix(vec3(0.72, 0.81, 0.91), vec3(0.92, 0.96, 1.0), clamp(1.0 - r * 0.75, 0.0, 1.0));
+    vec3 litCol = mix(dryCol, wetCol, wetAmt * 0.65) * v_lightCol;
+    vec3 snowCol = mix(litCol, v_fogCol, v_fogAmt * 0.68);
     fragmentColor = vec4(snowCol, alpha);
   } else {
-    // 5. Rain & Supercooled Freezing Rain — realistic velocity-elongated water droplet shaft!
-    // Slow drizzle drops stay shorter & softer; fast heavy rain stretches into sleek wind-slanted silver-blue streaks
+    // 5. Rain & Supercooled Freezing Rain — silky, translucent, fine wind-slanted streaks
     vec2 velDir = normalize(v_velDir);
     vec2 acrossDir = vec2(-velDir.y, velDir.x);
     float along = dot(uv, velDir);
     float across = abs(dot(uv, acrossDir));
 
-    float depthLayer = mix(0.68, 1.08, v_shapeSeed);
-    float tailLen = mix(0.46, 1.44, v_speedNorm);
-    float headPos = mix(0.22, 0.68, v_speedNorm);
+    float depthLayer = mix(0.56, 1.0, v_shapeSeed);
+    float tailLen = mix(0.48, 1.50, v_speedNorm);
+    float headPos = mix(0.24, 0.70, v_speedNorm);
     float relAlong = along - headPos;
 
-    if (relAlong > 0.22 || relAlong < -tailLen)
+    if (relAlong > 0.20 || relAlong < -tailLen)
       discard;
 
-    // Leading rounded droplet bead (subtle refractive water meniscus, crisp lower glint)
-    float headW = mix(0.135, 0.088, v_speedNorm);
-    float beadD = length(vec2(across / max(headW, 0.028), relAlong / 0.165));
-    float beadMask = 1.0 - smoothstep(0.35, 1.00, beadD);
+    // Fine delicate water bead and tapered translucent tail
+    float headW = mix(0.095, 0.058, v_speedNorm);
+    float beadD = length(vec2(across / max(headW, 0.022), relAlong / 0.145));
+    float beadMask = 1.0 - smoothstep(0.25, 1.00, beadD);
 
-    // Sleek tapered velocity motion streak trailing smoothly behind the droplet head
     float tTail = clamp(-relAlong / max(tailLen, 0.05), 0.0, 1.0);
-    float streakHalfW = mix(headW * 0.76, 0.020, pow(max(tTail, 1e-6), 0.72));
-    float streakMask = (relAlong <= 0.03)
-      ? (1.0 - smoothstep(streakHalfW * 0.18, streakHalfW * 1.42, across)) * pow(max(1.0 - tTail, 1e-6), 1.15) * mix(0.68, 1.0, v_speedNorm)
+    float streakHalfW = mix(headW * 0.72, 0.014, pow(max(tTail, 1e-6), 0.70));
+    float streakMask = (relAlong <= 0.02)
+      ? (1.0 - smoothstep(streakHalfW * 0.12, streakHalfW * 1.48, across)) * pow(max(1.0 - tTail, 1e-6), 1.35) * mix(0.62, 1.0, v_speedNorm)
       : 0.0;
 
     float dropMask = max(beadMask, streakMask);
-    float alpha = dropMask * clamp(baseAlpha * depthLayer * mix(0.92, 1.28, v_speedNorm), 0.24, 0.86);
-    if (alpha < 0.015)
+    float alpha = dropMask * clamp(baseAlpha * depthLayer * mix(0.84, 1.18, v_speedNorm), 0.10, 0.48) * fogSoften;
+    if (alpha < 0.01)
       discard;
 
-    // Translucent water tones: cool sky-blue body with bright refractive tip highlight
     float isFreezingRain = smoothstep(0.15, -0.8, v_twC);
-    float headHighlight = smoothstep(-0.28, 0.12, relAlong) * (1.0 - smoothstep(0.0, headW * 0.90, across));
-    float specEdge = pow(clamp(1.0 - across / max(headW, 0.03), 1e-6, 1.0), 2.2) * 0.35;
-    vec3 rainBase = vec3(0.62, 0.78, 0.95);
-    vec3 rainEdge = vec3(0.95, 0.985, 1.0);
-    vec3 frzBase = vec3(0.74, 0.90, 1.0);
-    vec3 frzEdge = vec3(0.98, 1.0, 1.0);
-    vec3 normCol = mix(rainBase, rainEdge, clamp(headHighlight * 0.82 + specEdge + 0.16, 0.0, 1.0));
-    vec3 frzCol = mix(frzBase, frzEdge, clamp(headHighlight * 0.86 + specEdge + 0.20, 0.0, 1.0));
-    vec3 rainCol = mix(normCol, frzCol, isFreezingRain) * max(v_light, 0.68);
+    float headHighlight = smoothstep(-0.24, 0.12, relAlong) * (1.0 - smoothstep(0.0, headW * 0.90, across));
+    float specEdge = pow(clamp(1.0 - across / max(headW, 0.024), 1e-6, 1.0), 2.4) * 0.28;
+    vec3 rainBase = vec3(0.58, 0.73, 0.90);
+    vec3 rainEdge = vec3(0.92, 0.96, 1.0);
+    vec3 frzBase = vec3(0.70, 0.87, 0.99);
+    vec3 frzEdge = vec3(0.96, 0.99, 1.0);
+    vec3 normCol = mix(rainBase, rainEdge, clamp(headHighlight * 0.76 + specEdge + 0.12, 0.0, 1.0));
+    vec3 frzCol = mix(frzBase, frzEdge, clamp(headHighlight * 0.82 + specEdge + 0.16, 0.0, 1.0));
+    vec3 litCol = mix(normCol, frzCol, isFreezingRain) * v_lightCol;
+    vec3 rainCol = mix(litCol, v_fogCol, v_fogAmt * 0.65);
     fragmentColor = vec4(rainCol, alpha);
   }
 }

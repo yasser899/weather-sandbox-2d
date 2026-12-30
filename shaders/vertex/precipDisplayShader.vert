@@ -14,9 +14,11 @@ out vec2 v_velDir;    // normalized screen-space velocity direction (+y downward
 out float v_speedNorm; // normalized physical speed (drives droplet elongation & hail trail!)
 out float v_seed;
 out float v_shapeSeed;
-out float v_light;
+out vec3 v_lightCol;  // full RGB atmospheric lighting (sun color, cloud shadow, smoke, ambient)
+out float v_fogAmt;   // local mist/fog/cloud-edge blend factor (0=clear air, 1=heavy mist)
+out vec3 v_fogCol;    // local atmospheric mist/cloud-base color for seamless blending
 out float v_twC;
-out float v_visFade;  // smooth emergence below clouds + gentle surface approach fade
+out float v_visFade;  // smooth emergence below clouds + gentle evaporation fade
 
 uniform sampler2D baseTex;
 uniform sampler2D waterTex;
@@ -30,9 +32,25 @@ uniform vec3 view;         // Xpos  Ypos    Zoom
 uniform float dryLapse;
 uniform float iterNum;
 uniform float minShadowLight;
+uniform float sunAngle;
 uniform float dpr;
 uniform float fallSpeed;
 uniform float wrapX; // 1.0 when horizontal wrapping is active, 0.0 otherwise
+
+const float _deg2rad = 0.01745329252;
+
+vec3 _hsv2rgb(vec3 c)
+{
+  vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+  vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+  return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
+
+vec3 _sunColor(float scattering)
+{
+  float val = 1.0 - scattering;
+  return _hsv2rgb(vec3(0.015 + val * 0.15, min(2.0 - val * 2.0, 1.0), 1.0));
+}
 
 // Minimal Stull (2011) wet-bulb helper for supercooled freezing-rain & wet-snow distinction
 float calcTwC(float T_K, float W)
@@ -93,6 +111,26 @@ void main()
     return;
   }
 
+  vec4 waterSample = texture(waterTex, simUv);
+  // Sample cloud density slightly below the droplet too so particles do NOT float visibly across cloud tops or dense cloud faces
+  vec2 uvBelow1 = vec2(simUv.x, max(simUv.y - texelSize.y * 2.0, texelSize.y * 0.5));
+  vec2 uvBelow2 = vec2(simUv.x, max(simUv.y - texelSize.y * 5.0, texelSize.y * 0.5));
+  vec2 uvAbove1 = vec2(simUv.x, min(simUv.y + texelSize.y * 2.5, 1.0 - texelSize.y * 0.5));
+  float localCloud = max(waterSample.y, 0.0);
+  float cloudBelow = max(texture(waterTex, uvBelow1).y, texture(waterTex, uvBelow2).y * 0.85);
+  float cloudAbove = max(texture(waterTex, uvAbove1).y, 0.0);
+
+  // Smooth physical cloud occlusion: completely hidden inside opaque clouds, softly emerging strictly beneath cloud base
+  float selfCloudFade = 1.0 - smoothstep(0.035, 0.28, localCloud);
+  float belowCloudFade = 1.0 - smoothstep(0.08, 0.42, cloudBelow);
+  float cloudVis = selfCloudFade * belowCloudFade;
+  // Cull fully occluded in-cloud particles immediately before vertex math / rasterization (saves mobile GPU fillrate!)
+  if (cloudVis < 0.015) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 1.0;
+    return;
+  }
+
   gl_Position = vec4(outpos, 0.0, 1.0);
 
   // Persistent bit-exact per-particle identity seeds (identical hash to precipitationShader.vert, safe on mobile GPUs)
@@ -109,7 +147,6 @@ void main()
   float driftSeed = float(vidU2 & 0x00FFFFFFu) / 16777216.0;
 
   vec4 baseSample = texture(baseTex, simUv);
-  vec4 waterSample = texture(waterTex, simUv);
   float totalMass = max(mass[0] + mass[1], 0.0);
   float iceFrac = mass[1] / max(totalMass, 1e-5);
   float realTempK = baseSample.w - simUv.y * dryLapse;
@@ -147,47 +184,69 @@ void main()
   physStep.y -= effFall * termMult;
 
   // Screen-space velocity direction (+y downward toward ground matches gl_PointCoord)
-  // For bouncing hailstones, orient along motion arc without weird stretching
   vec2 velScreen = vec2(physStep.x * aspectRatios[0], -physStep.y);
   float rawSpeed = length(physStep) / max(effFall, 1e-5);
   float speedNorm = isBouncing ? 0.0 : clamp((rawSpeed - 0.22) / 2.2, 0.0, 1.0);
   vec2 velDir = (length(velScreen) > 1e-6 && !isBouncing) ? normalize(velScreen) : vec2(0.0, 1.0);
 
-  // Subtle natural depth-layered size scaling in physical simulation cells * zoom * DPR
-  float size = 3.8;
-  float depthVar = mix(0.76, 1.28, driftSeed);
+  // Softer, finer, lighter natural depth-layered sizing in simulation cells * zoom * DPR
+  float size = 2.6;
+  float depthVar = mix(0.68, 1.16, driftSeed);
   if (isHail) {
-    // True diameter ~ mass^(1/3) so small pea hail & big golf-ball hail look clearly distinct
     float diamScale = pow(clamp(totalMass, 0.08, 5.5), 1.0 / 3.0);
-    size = clamp(3.3 + diamScale * 4.9, 3.0, 11.4) * mix(0.86, 1.16, idSeed);
+    size = clamp(2.4 + diamScale * 3.5, 2.2, 8.2) * mix(0.84, 1.14, idSeed);
   } else if (iceFrac >= 0.65 && density >= 0.78) {
     // Hard translucent Sleet / Ice Pellet
-    size = mix(2.7, 4.8, clamp(totalMass * 1.9, 0.0, 1.0)) * mix(0.84, 1.16, idSeed);
+    size = mix(2.0, 3.6, clamp(totalMass * 1.9, 0.0, 1.0)) * mix(0.82, 1.14, idSeed);
   } else if (iceFrac >= 0.78 && density >= 0.48) {
     // Soft opaque rimed Graupel pellet
-    size = mix(3.1, 5.5, clamp(totalMass * 1.9, 0.0, 1.0)) * mix(0.80, 1.22, driftSeed);
+    size = mix(2.2, 4.0, clamp(totalMass * 1.9, 0.0, 1.0)) * mix(0.78, 1.18, driftSeed);
   } else if (iceFrac >= 0.15) {
-    // Dry delicate snow vs slightly larger heavier clumped Wet Snow with natural foreground/background depth
-    float wetBoost = mix(1.0, 1.22, clamp(1.0 - iceFrac, 0.0, 1.0));
-    size = mix(2.6, 5.6, clamp(totalMass * 2.1, 0.0, 1.0)) * wetBoost * depthVar;
+    // Delicate airy dry snow vs slightly larger heavier wet snow
+    float wetBoost = mix(1.0, 1.18, clamp(1.0 - iceFrac, 0.0, 1.0));
+    size = mix(1.9, 3.9, clamp(totalMass * 2.1, 0.0, 1.0)) * wetBoost * depthVar;
   } else {
-    // Rain & Freezing Rain: sleek longer wind-aligned streaks proportional to actual falling speed
-    float speedStretch = mix(0.95, 1.92, speedNorm);
-    size = mix(6.2, 13.0, clamp(totalMass * 2.2, 0.0, 1.0)) * speedStretch * mix(0.80, 1.25, idSeed);
+    // Sleek, fine, translucent wind-aligned rain streaks
+    float speedStretch = mix(0.95, 1.85, speedNorm);
+    size = mix(4.6, 9.8, clamp(totalMass * 2.2, 0.0, 1.0)) * speedStretch * mix(0.76, 1.20, idSeed);
   }
 
   float effDpr = max(dpr, 1.0);
-  // Keep particles legible even when zoomed out on mobile without turning into giant blobs
-  float zoomScale = max(view[2], 0.95);
-  float minPx = isHail ? 2.4 : (iceFrac >= 0.15 ? 1.8 : 3.4);
-  float maxPx = isHail ? 12.0 : (iceFrac >= 0.15 ? 9.6 : 22.0);
+  float zoomScale = max(view[2], 0.90);
+  float minPx = isHail ? 1.8 : (iceFrac >= 0.15 ? 1.3 : 2.6);
+  float maxPx = isHail ? 8.6 : (iceFrac >= 0.15 ? 6.2 : 15.5);
   gl_PointSize = clamp(zoomScale * size * effDpr / max(aspectRatios[0] * 0.22, 1.0), minPx * effDpr, maxPx * effDpr);
 
-  // Smooth fade when newly spawned deep inside opaque clouds so particles emerge naturally below cloud base
-  float cloudVis = 1.0 - smoothstep(0.75, 2.40, waterSample.y) * 0.50;
-  // Gentle fade for very low-mass evaporating droplets (prevents sudden pop-out!)
-  float evapFade = smoothstep(0.032, 0.095, totalMass);
-  v_visFade = clamp(cloudVis * evapFade, 0.0, 1.0);
+  // Subtle fade for evaporating droplets & gentle emergence just under cloud base
+  float evapFade = smoothstep(0.032, 0.105, totalMass);
+  float baseExitFade = 1.0 - smoothstep(0.05, 0.40, cloudAbove) * smoothstep(0.01, 0.08, localCloud) * 0.45;
+  // Slightly soften depth-far particles so foreground/background layers feel genuinely atmospheric
+  float depthFade = mix(0.58, 1.0, driftSeed);
+  v_visFade = clamp(cloudVis * evapFade * baseExitFade * depthFade, 0.0, 1.0);
+
+  // Full scene-matched atmospheric lighting (real sunAngle color, real cloud shadow, real smoke & ambient)
+  float sunLightRaw = max(texture(lightTex, simUv).r, 0.0);
+  float sunFactor = clamp(sunLightRaw / 1250.0, 0.0, 1.6);
+  float scattering = clamp((abs(sunAngle) - 75.0 * _deg2rad) / (15.0 * _deg2rad), 0.0, 1.0);
+  vec3 directSunCol = _sunColor(scattering) * sunFactor;
+
+  // Ambient sky-scatter floor follows actual day/night cycle (bright cool overcast in day, very dim at night)
+  float dayAmt = smoothstep(100.0 * _deg2rad, 80.0 * _deg2rad, abs(sunAngle));
+  vec3 skyAmbient = mix(vec3(0.03, 0.045, 0.08), vec3(0.30, 0.36, 0.44), dayAmt) * (0.65 + 0.35 * clamp(minShadowLight * 20.0, 0.0, 1.0));
+  // Subtle smoke darkening if falling through polluted/fire air
+  float smokeDark = 1.0 / (1.0 + max(waterSample.w, 0.0) * 0.45);
+  v_lightCol = clamp((skyAmbient + directSunCol * 0.72) * smokeDark, vec3(0.02), vec3(1.28));
+
+  // Local fog / mist / cloud-base haze blending (high RH or nearby cloud mist blends particles smoothly into the atmosphere)
+  float satW = max(pow(clamp(realTempK, 150.0, 355.0) / 250.0, 17.0), 1e-4);
+  float rh = clamp(max(waterSample.x, 0.0) / satW, 0.0, 1.2);
+  float mistFromCloud = smoothstep(0.015, 0.24, max(localCloud, cloudAbove * 0.55));
+  float mistFromRH = smoothstep(0.86, 1.02, rh) * 0.32;
+  float mistFromPrecip = smoothstep(0.05, 0.50, max(waterSample.z, 0.0)) * 0.22;
+  v_fogAmt = clamp(max(mistFromCloud * 0.78, mistFromRH + mistFromPrecip), 0.0, 0.85);
+  // Fog color adopts the actual local shadow & sun color (dark slate under storm clouds, pale silver in sunlit mist)
+  vec3 mistTint = mix(vec3(0.56, 0.63, 0.72), vec3(0.86, 0.90, 0.95), clamp(sunFactor * 0.85, 0.0, 1.0));
+  v_fogCol = mistTint * v_lightCol * 1.15;
 
   position_out = dropPosition;
   mass_out = mass;
@@ -197,9 +256,4 @@ void main()
   v_seed = idSeed;
   v_shapeSeed = driftSeed;
   v_twC = twC;
-
-  // Lift diffuse sky-scatter floor so snow/ice/rain stay readable cool-white under heavy storm clouds
-  float sunFactor = clamp(texture(lightTex, simUv).r / 1200.0, 0.0, 1.0);
-  float dayAmbient = clamp(minShadowLight * 9.0, 0.36, 0.58);
-  v_light = clamp(dayAmbient + sunFactor * 0.56, 0.38, 1.08);
 }
