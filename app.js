@@ -8213,7 +8213,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
         } else if (guiControls.tool == 'TOOL_WATER')
           inputType = 2;
         else if (guiControls.tool == 'TOOL_CLOUD')
-          inputType = 5;
+          inputType = 2; // Use 100% original game cloud/water physics
         else if (guiControls.tool == 'TOOL_CLEAR_CLOUD') {
           inputType = 5;
           customInvertMult = -1.8;
