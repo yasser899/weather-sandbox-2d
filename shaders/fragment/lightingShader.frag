@@ -63,7 +63,7 @@ void main()
       float net_heating = 0.0;
 
       if (fragCoord.y < resolution.y - 2.) {                                                                                   // prevent shadow bug above simulation area
-        float reflection = min(pow(max(water[CLOUD] * 0.0028 + water[PRECIPITATION] * 0.0014, 0.0), 0.72) * cellHeightCompensation, 1.); // smooth cloud + precip optical depth
+        float reflection = min(pow(max(water[CLOUD] * 0.0010 + water[PRECIPITATION] * 0.00020, 0.0), 0.5) * cellHeightCompensation, 1.); // original cloud + precip optical reflection physics
         reflection += 0.0002;                                                                                                  // clear air scattering
         float absorbtion = min(water[SMOKE] * 0.020 * cellHeightCompensation, 1.);                                             // 0.025 dust/smoke
 

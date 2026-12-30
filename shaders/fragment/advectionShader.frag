@@ -345,21 +345,14 @@ void main()
           base.xy += windMove * 5.0 * weight * userInputValues[BRUSH_INTENSITY];
         }
         base.xy = clamp(base.xy, vec2(-0.45), vec2(0.45));
-      } else if (userInputType == 5 && wall[DISTANCE] != 0) {                          // soft-blending cloud & water vapor brush
-        float softW = weight * weight;
+      } else if (userInputType == 5 && wall[DISTANCE] != 0) {                          // cloud & water vapor brush (original unrestricted cloud buildup + Clear Cloud)
+        float softW = weight;
         float amt = userInputValues[BRUSH_INTENSITY] * softW;
         if (amt > 0.0) {
           float sat = maxWater(realTemp);
-          float cloudCeiling = 3.5;
-          float cloudHeadroom = clamp(1.0 - water[CLOUD] / cloudCeiling, 0.0, 1.0);
-          float cloudAdd = amt * 2.8 * cloudHeadroom;
-          // Gently humidify dry air toward saturation so painted clouds stay fluffy and merge naturally
-          float moistTarget = sat + min(water[CLOUD] + cloudAdd, cloudCeiling);
-          float moistBlend = clamp(amt * 6.0, 0.0, 0.06);
-          float newTotal = max(water[TOTAL] + cloudAdd, mix(water[TOTAL], moistTarget, moistBlend));
-          water[TOTAL] = min(newTotal, max(water[TOTAL], sat + cloudCeiling));
-          float newCloud = max(newTotal - sat, 0.0);
-          water[CLOUD] = max(water[CLOUD], min(newCloud, max(water[CLOUD], cloudCeiling)));
+          float cloudAdd = amt * 1.45;
+          water[TOTAL] = max(water[TOTAL] + cloudAdd, mix(water[TOTAL], sat + cloudAdd, clamp(amt * 5.0, 0.0, 0.12)));
+          water[CLOUD] = max(water[CLOUD] + cloudAdd * 0.85, max(water[TOTAL] - sat, 0.0));
         } else {
           // Inverted / Clear Clouds tool: smoothly disperse clouds, excess moisture, and active precipitation
           float clearAmt = abs(amt) * 10.0;

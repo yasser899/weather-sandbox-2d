@@ -7597,18 +7597,23 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3 ]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
 
-    // Seed clear-sky sunlight so frame 1 is immediately lit without black startup flash
-    const initSunAngle = (guiControls && Number.isFinite(guiControls.sunAngle)) ? guiControls.sunAngle : 56.0;
-    const initSunMult = (guiControls && Number.isFinite(guiControls.sunIntensity)) ? guiControls.sunIntensity : 1.0;
-    const initSun = initSunMult * Math.pow(Math.max(Math.sin((180.0 - initSunAngle) * degToRad), 0.0), 0.1) * 1300.0;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, lightFrameBuff_0);
-    gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.NONE ]);
-    gl.clearColor(initSun, 0.0, 0.0, 0.0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    // Warm up lightingProgram cleanly from real atmosphere (avoids artificial 1300 W/m2 heat spike into ground/air)
+    gl.useProgram(lightingProgram);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, baseTexture_1);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, waterTexture_1);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, wallTexture_1);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, lightTexture_0);
     gl.bindFramebuffer(gl.FRAMEBUFFER, lightFrameBuff_1);
-    gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.NONE ]);
-    gl.clearColor(initSun, 0.0, 0.0, 0.0);
-    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1 ]);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.bindTexture(gl.TEXTURE_2D, lightTexture_1);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, lightFrameBuff_0);
+    gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1 ]);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.clearColor(0.0, 0.0, 0.0, 0.0);
   }
 

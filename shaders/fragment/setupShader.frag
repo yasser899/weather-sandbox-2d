@@ -88,9 +88,9 @@ void main()
 
     float realTemp = potentialToRealT(base[TEMPERATURE]);
 
-    // Smooth vertical dew-point transition (eliminates flat rectangular cloud box at y=0.20)
-    float moistBand = 1.0 - smoothstep(0.11, 0.29, texCoord.y);
-    float dpDepression = mix(20.0, 3.0, moistBand);
+    // Restore original boundary-layer moisture (Td = T - 2 C below y=0.20, T - 20 C above) with subtle smooth edge
+    float dryBlend = smoothstep(0.18, 0.22, texCoord.y);
+    float dpDepression = mix(2.0, 20.0, dryBlend);
     water[TOTAL] = maxWater(max(realTemp - dpDepression, CtoK(-80.0)));
 
     water[CLOUD] = max(water[TOTAL] - maxWater(realTemp), 0.0); // calculate cloud water
