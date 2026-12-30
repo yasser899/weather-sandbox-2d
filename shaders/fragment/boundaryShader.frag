@@ -57,44 +57,73 @@ layout(location = 3) out vec4 precipPhase;
 // #define wallManhattanInfluence 2 // 2 How many cells from the nearest wall effects like smoothing and drag are applied
 #define exchangeRate 0.015       // Rate of smoothing near surface
 
-void exchangeWith(vec2 texCoord) // exchange temperature and water
+void exchangeWith(vec2 uv) // exchange temperature and water
 {
-  // base[TEMPERATURE] -= (base[TEMPERATURE] - texture(baseTex, texCoord)[TEMPERATURE]) * exchangeRate;
-  // water[0] -= (water[0] - texture(waterTex, texCoord)[0]) * exchangeRate;
+  // base[TEMPERATURE] -= (base[TEMPERATURE] - texture(baseTex, uv)[TEMPERATURE]) * exchangeRate;
+  // water[0] -= (water[0] - texture(waterTex, uv)[0]) * exchangeRate;
 
-  base[VX] -= (base[VX] - texture(baseTex, texCoord)[VX]) * exchangeRate;
+  float neighborVx = clamp(sanitizeFloat(texture(baseTex, wrapSimUv(uv))[VX], base[VX]), -MAX_VEL, MAX_VEL);
+  base[VX] -= (base[VX] - neighborVx) * exchangeRate;
 }
 
 
 float calcEvaporation(float T, float W, float V, float M)                                             // temperature, total water, vegetation, soil moisture
 {
-  return max((maxWater(T) - W) * landEvaporation * (V / 127. + 0.1) * min(M + 1.0, 50.0) * 0.05, 0.); // landEvaporation should be adjusted to remove * 0.05 factor
+  return clamp(max((maxWater(T) - W) * landEvaporation * (V / 127. + 0.1) * min(M + 1.0, 50.0) * 0.05, 0.), 0.0, 0.5); // landEvaporation should be adjusted to remove * 0.05 factor
 }
 
 float calcFireIntensity(int veg, float moist, float precip) { return max(float(veg) * 0.00025 - moist * 0.00020 - precip * 0.02, 0.); }
 
 void main()
 {
-  base = texture(baseTex, texCoord);
-  water = texture(waterTex, texCoord);
+  vec2 uvC = wrapSimUv(texCoord);
+  vec2 uvL = wrapSimUv(texCoordXmY0);
+  vec2 uvR = wrapSimUv(texCoordXpY0);
+  vec2 uvD = wrapSimUv(texCoordX0Ym);
+  vec2 uvU = wrapSimUv(texCoordX0Yp);
+
+  int rowIdx = clamp(int(fragCoord.y), 0, int(resolution.y) - 1);
+  float defaultPotT = getInitialT(rowIdx);
+
+  base = sanitizeVec4(texture(baseTex, uvC), vec4(0.0, 0.0, 0.0, defaultPotT));
+  water = sanitizeVec4(texture(waterTex, uvC), vec4(0.0));
   precipPhase = vec4(0.0);
 
-  float realTemp = potentialToRealT(base[TEMPERATURE]);
-
-  wall = texture(wallTex, texCoord);
-  ivec4 wallXmY0 = texture(wallTex, texCoordXmY0);
-  ivec4 wallX0Ym = texture(wallTex, texCoordX0Ym);
-  ivec4 wallXpY0 = texture(wallTex, texCoordXpY0);
-  ivec4 wallX0Yp = texture(wallTex, texCoordX0Yp);
+  wall = texture(wallTex, uvC);
+  ivec4 wallXmY0 = texture(wallTex, uvL);
+  ivec4 wallX0Ym = texture(wallTex, uvD);
+  ivec4 wallXpY0 = texture(wallTex, uvR);
+  ivec4 wallX0Yp = texture(wallTex, uvU);
 
   bool nextToWall = false;
 
   wall[VERT_DISTANCE] = clamp(wallX0Ym[VERT_DISTANCE] + 1, -127, 127); // height above ground (safe signed int8 range)
 
   if (wall[DISTANCE] != 0) {                         // is fluid, not wall
+    // Guard against any legacy/corrupted wall sentinel in air cells
+    if (base[TEMPERATURE] > 500.0 || base[TEMPERATURE] < 100.0) {
+      base[TEMPERATURE] = defaultPotT;
+    }
+    if (water[TOTAL] > 500.0) {
+      water = vec4(0.0);
+    }
+    base.xy = clamp(base.xy, vec2(-MAX_VEL), vec2(MAX_VEL));
+    base[PRESSURE] = clamp(base[PRESSURE], -MAX_PRESSURE, MAX_PRESSURE);
+    water[TOTAL] = clamp(water[TOTAL], 0.0, MAX_TOTAL_WATER);
+    water[CLOUD] = clamp(water[CLOUD], 0.0, min(water[TOTAL], MAX_CLOUD_WATER));
+    water[PRECIPITATION] = clamp(water[PRECIPITATION], 0.0, MAX_PRECIP_FIELD);
+    water[SMOKE] = clamp(water[SMOKE], 0.0, MAX_SMOKE_VAL);
 
-    vec4 precipFeedback = texture(precipFeedbackTex, texCoord);
-    vec4 light = texture(lightTex, texCoord);
+    float realTemp = clamp(potentialToRealT(base[TEMPERATURE]), MIN_AIR_REAL_T, MAX_AIR_REAL_T);
+
+    vec4 precipFeedback = sanitizeVec4(texture(precipFeedbackTex, uvC), vec4(0.0));
+    precipFeedback[MASS] = clamp(precipFeedback[MASS], 0.0, 15.0);
+    precipFeedback[HEAT] = clamp(precipFeedback[HEAT], -1.5, 1.5);
+    precipFeedback[VAPOR] = clamp(precipFeedback[VAPOR], -2.0, 2.0);
+
+    vec4 light = sanitizeVec4(texture(lightTex, uvC), vec4(0.0));
+    light[SUNLIGHT] = clamp(light[SUNLIGHT], 0.0, 4000.0);
+    light[NET_HEATING] = clamp(light[NET_HEATING], -0.08, 0.08);
 
     wall[TYPE] = wallX0Ym[TYPE];                     // copy wall type from wall below
 
@@ -118,12 +147,12 @@ void main()
     float prevPrecip = water[PRECIPITATION];
     float clearDecay = (precipFeedback[MASS] <= 0.0) ? 0.992 : 0.9965;
     float clearCut = (precipFeedback[MASS] <= 0.0) ? 0.00003 : 0.000008;
-    water[PRECIPITATION] = max(prevPrecip * clearDecay - clearCut + precipFeedback[MASS] * 0.008, 0.0);
+    water[PRECIPITATION] = clamp(max(prevPrecip * clearDecay - clearCut + precipFeedback[MASS] * 0.008, 0.0), 0.0, MAX_PRECIP_FIELD);
     // Advected, hysteresis-smoothed hydrometeor phase field (skip clear-sky fetches completely)
     if (prevPrecip > 0.0 || precipFeedback[MASS] > 0.0) {
-      vec4 curPhase = texture(precipPhaseTex, texCoord);
-      vec4 precipTypeFb = (precipFeedback[MASS] > 0.0) ? texture(precipTypeFeedbackTex, texCoord) : vec4(0.0);
-      precipPhase = max(curPhase * clearDecay - (clearCut * 0.25) + precipTypeFb * 0.008, vec4(0.0));
+      vec4 curPhase = clamp(sanitizeVec4(texture(precipPhaseTex, uvC), vec4(0.0)), vec4(0.0), vec4(MAX_PRECIP_FIELD));
+      vec4 precipTypeFb = (precipFeedback[MASS] > 0.0) ? clamp(sanitizeVec4(texture(precipTypeFeedbackTex, uvC), vec4(0.0)), vec4(0.0), vec4(15.0)) : vec4(0.0);
+      precipPhase = clamp(max(curPhase * clearDecay - (clearCut * 0.25) + precipTypeFb * 0.008, vec4(0.0)), vec4(0.0), vec4(MAX_PRECIP_FIELD));
       if (water[PRECIPITATION] <= 0.0 && precipFeedback[MASS] <= 0.0) {
         precipPhase = vec4(0.0);
       }
@@ -146,20 +175,21 @@ void main()
 
     // GRAVITY
     // temperature is calculated for Vy location
-    vec4 baseX0Yp = texture(baseTex, texCoordX0Yp);
+    vec4 baseX0Yp = sanitizeVec4(texture(baseTex, uvU), base);
+    float tempAbove = (wallX0Yp[DISTANCE] == 0 || baseX0Yp[TEMPERATURE] > 500.0 || baseX0Yp[TEMPERATURE] < 100.0) ? base[TEMPERATURE] : baseX0Yp[TEMPERATURE];
 
 #define gravMult 0.0001 // 0.0001 0.0005
 
     // gravity for convection interpolated between this and above cell to fix wierd waves
     // Because vertical velocity is defined at the top of the cell while temperature is defined in it's center.
     if (fragCoord.y < resolution.y - 1.0) {
-      float gravityForce = ((base[TEMPERATURE] + baseX0Yp[TEMPERATURE]) * 0.5 - (getInitialT(int(fragCoord.y)) + getInitialT(int(fragCoord.y) + 1)) * 0.5) * gravMult;
+      float gravityForce = ((base[TEMPERATURE] + tempAbove) * 0.5 - (getInitialT(rowIdx) + getInitialT(min(rowIdx + 1, int(resolution.y) - 1))) * 0.5) * gravMult;
 
       gravityForce -= water[CLOUD] * gravMult * waterWeight;         // cloud water weight added to gravity force
 
       gravityForce -= precipFeedback[MASS] * gravMult * waterWeight; // precipitation weigth added to gravity force
 
-      base[VY] += gravityForce;
+      base[VY] += clamp(gravityForce, -0.025, 0.025);
     } else {
       base[VY] = 0.0; // rigid lid at top boundary prevents CLAMP_TO_EDGE buoyancy bias and stratospheric sinking/warming
     }
@@ -173,9 +203,9 @@ void main()
       nextToWall = true;
       wall[DISTANCE] = 1;          // dist to nearest wall = 1
 
-      vec4 waterX0Ym = texture(waterTex, texCoordX0Ym);
-      snowCover = waterX0Ym[SNOW];
-      soilMoisture = waterX0Ym[SOIL_MOISTURE];
+      vec4 waterX0Ym = sanitizeVec4(texture(waterTex, uvD), vec4(0.0));
+      snowCover = clamp(waterX0Ym[SNOW], 0.0, 4000.0);
+      soilMoisture = clamp(waterX0Ym[SOIL_MOISTURE], 0.0, 1000.0);
       wall[VERT_DISTANCE] = 1; // directly above ground
     }
 
@@ -212,11 +242,11 @@ void main()
 
     // if(abs(base.x) > 0.0040 && abs(base.y) > 0.0040){
     //  sample vorticity force
-    vec2 vortForceX0Y0 = texture(vortForceTex, texCoord).xy;
-    vec2 vortForceXmY0 = texture(vortForceTex, texCoordXmY0).xy;
-    vec2 vortForceX0Ym = texture(vortForceTex, texCoordX0Ym).xy;
+    vec2 vortForceX0Y0 = clamp(sanitizeVec2(texture(vortForceTex, uvC).xy, vec2(0.0)), vec2(-2.0), vec2(2.0));
+    vec2 vortForceXmY0 = clamp(sanitizeVec2(texture(vortForceTex, uvL).xy, vec2(0.0)), vec2(-2.0), vec2(2.0));
+    vec2 vortForceX0Ym = clamp(sanitizeVec2(texture(vortForceTex, uvD).xy, vec2(0.0)), vec2(-2.0), vec2(2.0));
 
-    float velocityFactor = length(base.xy) * 0.1; // 0.2
+    float velocityFactor = min(length(base.xy) * 0.1, 0.045); // capped to prevent exponential vorticity blowup
 
     // apply vorticity force
     base.xy += vec2(vortForceX0Y0.x + vortForceX0Ym.x, vortForceX0Y0.y + vortForceXmY0.y) * (vorticity + velocityFactor);
@@ -294,19 +324,19 @@ void main()
       // Smoothing near surface
 
       if (/*wallX0Yp[VERT_DISTANCE] != 0 && */ wallX0Yp[VERT_DISTANCE] <= surfaceWindSmootingDist) { // above
-        exchangeWith(texCoordX0Yp);
+        exchangeWith(uvU);
       }
 
       if (wallX0Ym[VERT_DISTANCE] > 0 /* && wallX0Ym[1] <= wallManhattanInfluence*/) { // below
-        exchangeWith(texCoordX0Ym);
+        exchangeWith(uvD);
       }
       /*
             if (wallXmY0[1] != 0 && wallXmY0[1] <= wallManhattanInfluence) { // left
-              exchangeWith(texCoordXmY0);
+              exchangeWith(uvL);
             }
 
             if (wallXpY0[1] != 0 && wallXpY0[1] <= wallManhattanInfluence) { // right
-              exchangeWith(texCoordXpY0);
+              exchangeWith(uvR);
             }*/
     }
 
@@ -321,14 +351,14 @@ void main()
 
       // base[PRESSURE]  += 0.001; // add air pressure at the suface. makes air rise everywhere and creates huge cells
 
-      vec4 waterInSurface = texture(waterTex, texCoordX0Ym);
+      vec4 waterInSurface = sanitizeVec4(texture(waterTex, uvD), vec4(0.0));
 
       switch (wall[TYPE]) {
       case WALLTYPE_FIRE:
         if (wall[VERT_DISTANCE] == 1) { // forest fire & one above surface
           float fireIntensity = calcFireIntensity(wall[VEGETATION], waterInSurface[SOIL_MOISTURE], water[PRECIPITATION]);
 
-          fireIntensity = max(fireIntensity, 0.);
+          fireIntensity = clamp(fireIntensity, 0., 0.1);
           base[TEMPERATURE] += fireIntensity;   // heat
           water[SMOKE] += fireIntensity * 2.0;  // smoke
           water[TOTAL] += fireIntensity * 0.50; // extra water from burning trees, both from water in the wood and from burning of hydrogen and hydrocarbons
@@ -363,47 +393,67 @@ void main()
           water[TOTAL] += evaporation;
           base[TEMPERATURE] -= evaporation * evapHeat * 0.5;                                // evaporative cooling (half the real value, to prevent boring non convective conditions)
 
-          if (wall[VEGETATION] < 10 && water[SOIL_MOISTURE] < 5.0) {                        // Dry desert area
+          if (wall[VEGETATION] < 10 && waterInSurface[SOIL_MOISTURE] < 5.0) {               // Dry desert area
             water[SMOKE] = min(water[SMOKE] + (max(abs(base[VX]) - 0.12, 0.) * 0.15), 2.4); // Dust blowing up with wind
           }
         }
         break;
       case WALLTYPE_WATER:
         if (wall[VERT_DISTANCE] <= wallVerticalInfluence) {
-          float LocalWaterTemperature = texture(baseTex, texCoordX0Ym)[TEMPERATURE];                                       // water temperature
+          float LocalWaterTemperature = clamp(sanitizeFloat(texture(baseTex, uvD)[TEMPERATURE], CtoK(20.0)), CtoK(0.0), CtoK(maxWaterTemp)); // water temperature
           base[TEMPERATURE] += (LocalWaterTemperature - realTemp - 1.0) / influenceDevider * waterHeatExchangeRate;        // air heated or cooled by water
 
-          water[TOTAL] += max((maxWater(LocalWaterTemperature) - water[TOTAL]) * waterEvaporation / influenceDevider, 0.); // water evaporating
+          water[TOTAL] += clamp(max((maxWater(LocalWaterTemperature) - water[TOTAL]) * waterEvaporation / influenceDevider, 0.), 0.0, 0.5); // water evaporating
         }
         break;
       }
+    }
+
+    if (wall[DISTANCE] == 0) {
+      // Cell converted to land wall by dyke / narrow-gap fill: write clean wall sentinels
+      base = vec4(0.0, 0.0, 0.0, 1000.0);
+      water = vec4(1001.0, realTemp, 25.0, 0.0);
+      precipPhase = vec4(0.0);
+    } else {
+      base.xy = clamp(sanitizeVec2(base.xy, vec2(0.0)), vec2(-MAX_VEL), vec2(MAX_VEL));
+      base[PRESSURE] = clamp(sanitizeFloat(base[PRESSURE], 0.0), -MAX_PRESSURE, MAX_PRESSURE);
+      float clampedRealT = clamp(potentialToRealT(sanitizeFloat(base[TEMPERATURE], defaultPotT)), MIN_AIR_REAL_T, MAX_AIR_REAL_T);
+      base[TEMPERATURE] = realToPotentialT(clampedRealT);
+      water[TOTAL] = clamp(sanitizeFloat(water[TOTAL], 0.0), 0.0, MAX_TOTAL_WATER);
+      water[CLOUD] = clamp(sanitizeFloat(water[CLOUD], 0.0), 0.0, min(water[TOTAL], MAX_CLOUD_WATER));
+      water[PRECIPITATION] = clamp(sanitizeFloat(water[PRECIPITATION], 0.0), 0.0, MAX_PRECIP_FIELD);
+      water[SMOKE] = clamp(sanitizeFloat(water[SMOKE], 0.0), 0.0, MAX_SMOKE_VAL);
+      precipPhase = clamp(sanitizeVec4(precipPhase, vec4(0.0)), vec4(0.0), vec4(MAX_PRECIP_FIELD));
     }
   } else {                                                                 // this is wall
 
     wall[VERT_DISTANCE] = clamp(wallX0Yp[VERT_DISTANCE] - 1, -127, 127); // height below ground (safe signed int8 range)
 
     if (wall[VERT_DISTANCE] < 0) {                                         // below surface
-      vec4 waterAbove = texture(waterTex, texCoordX0Yp);
+      vec4 waterAbove = sanitizeVec4(texture(waterTex, uvU), water);
       water.gba = waterAbove.gba;                                          // ground temp, soil moisture and snow copied from above
-      precipPhase = texture(precipPhaseTex, texCoordX0Yp);                 // surface glaze/slush/hail/runoff copied for slope rendering
+      precipPhase = sanitizeVec4(texture(precipPhaseTex, uvU), vec4(0.0)); // surface glaze/slush/hail/runoff copied for slope rendering
       wall[VEGETATION] = wallX0Yp[VEGETATION];                             // vegetation is copied from above
 
       if (wallX0Yp[DISTANCE] == 0) {                                       // if above is wall
         if (wallX0Yp[TYPE] != WALLTYPE_WATER) {                            // above is not water
           wall[TYPE] = wallX0Yp[TYPE];                                     // copy walltype from above
         } else if (wall[TYPE] == WALLTYPE_WATER) {                         // this is water
-          base[TEMPERATURE] = texture(baseTex, texCoordX0Yp)[TEMPERATURE]; // copy water temperature from above
+          base[TEMPERATURE] = clamp(sanitizeFloat(texture(baseTex, uvU)[TEMPERATURE], CtoK(20.0)), CtoK(0.0), CtoK(maxWaterTemp)); // copy water temperature from above
         }
       }
 
     } else if (wall[VERT_DISTANCE] == 0) { // at/in surface layer
-      precipPhase = texture(precipPhaseTex, texCoord);
+      precipPhase = sanitizeVec4(texture(precipPhaseTex, uvC), vec4(0.0));
 
-      vec4 waterX0Yp = texture(waterTex, texCoordX0Yp);
+      vec4 waterX0Yp = sanitizeVec4(texture(waterTex, uvU), vec4(0.0));
 
-      vec4 precipDeposition = texture(precipDepositionTex, texCoord); // [RAIN, SNOW, HAIL, FREEZING_RAIN]
+      vec4 precipDeposition = clamp(sanitizeVec4(texture(precipDepositionTex, uvC), vec4(0.0)), vec4(0.0), vec4(20.0)); // [RAIN, SNOW, HAIL, FREEZING_RAIN]
 
-      vec4 lightAboveSurface = texture(lightTex, texCoordX0Yp); // sample cell above surface
+      vec4 lightAboveSurface = sanitizeVec4(texture(lightTex, uvU), vec4(0.0)); // sample cell above surface
+      lightAboveSurface[SUNLIGHT] = clamp(lightAboveSurface[SUNLIGHT], 0.0, 4000.0);
+      lightAboveSurface[NET_HEATING] = clamp(lightAboveSurface[NET_HEATING], -0.08, 0.08);
+      lightAboveSurface[IR_DOWN] = clamp(lightAboveSurface[IR_DOWN], 0.0, 2500.0);
 
       switch (wall[TYPE]) {
       case WALLTYPE_RUNWAY:
@@ -431,9 +481,9 @@ void main()
         }
         // nobreak!
       case WALLTYPE_LAND: {
-        vec4 baseAboveSurface = texture(baseTex, texCoordX0Yp);
-        vec4 waterAboveSurface = texture(waterTex, texCoordX0Yp);
-        float realTempAboveSurface = potentialToRealT(baseAboveSurface[TEMPERATURE], texCoordX0Yp.y);
+        vec4 baseAboveSurface = sanitizeVec4(texture(baseTex, uvU), vec4(0.0, 0.0, 0.0, defaultPotT));
+        vec4 waterAboveSurface = sanitizeVec4(texture(waterTex, uvU), vec4(0.0));
+        float realTempAboveSurface = clamp(potentialToRealT(baseAboveSurface[TEMPERATURE], uvU.y), MIN_AIR_REAL_T, MAX_AIR_REAL_T);
 
         // 1. Dynamic Ground Temperature (distinct from overlying air temperature, with thermal inertia)
         if (water[GROUND_TEMP] < 150.0 || water[GROUND_TEMP] > 400.0) {
@@ -459,7 +509,7 @@ void main()
         float irNetLand = lightAboveSurface[IR_DOWN] - IR_emitted(water[GROUND_TEMP]);
         float snowInsulation = 1.0 / (1.0 + water[SNOW] * 0.22);
         // Elevation-aware deep soil baseline: mountains stay naturally colder than warm lowlands
-        float deepSoilBase = potentialToRealT(getInitialT(int(fragCoord.y)), texCoord.y);
+        float deepSoilBase = potentialToRealT(getInitialT(rowIdx), uvC.y);
         float urbanWarmBias = (wall[TYPE] == WALLTYPE_URBAN || wall[TYPE] == WALLTYPE_INDUSTRIAL || wall[TYPE] == WALLTYPE_RUNWAY) ? 0.6 : 0.0;
         float groundHeatDelta = ((sunPowerLand * 0.65 + irNetLand * 0.35) * lightHeatingConst
                               + (realTempAboveSurface - water[GROUND_TEMP]) * 0.0045 * snowInsulation) / 10.0
@@ -580,15 +630,15 @@ void main()
           float drySnowFactor = 1.0 - clamp(precipPhase[SURF_SLUSH], 0.0, 1.0) * 0.65;
 
           for (int side = 0; side < 2; side++) {
-            float nx = (side == 0) ? texCoordXmY0.x : texCoordXpY0.x;
+            float nx = (side == 0) ? uvL.x : uvR.x;
             for (int dy = -1; dy <= 1; dy++) {
-              vec2 nUv = vec2(nx, clamp(texCoord.y + float(dy) * texelSize.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
+              vec2 nUv = vec2(fract(nx), clamp(uvC.y + float(dy) * texelSize.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
               ivec4 nWall = texture(wallTex, nUv);
               if (nWall[VERT_DISTANCE] == 0 && nWall[TYPE] != WALLTYPE_WATER) {
-                vec4 nWater = texture(waterTex, nUv);
-                vec4 nPhase = texture(precipPhaseTex, nUv);
-                totalNeighborSnow += nWater[SNOW];
-                totalNeighborSoilMoisture += nWater[SOIL_MOISTURE];
+                vec4 nWater = sanitizeVec4(texture(waterTex, nUv), water);
+                vec4 nPhase = sanitizeVec4(texture(precipPhaseTex, nUv), precipPhase);
+                totalNeighborSnow += clamp(nWater[SNOW], 0.0, 4000.0);
+                totalNeighborSoilMoisture += clamp(nWater[SOIL_MOISTURE], 0.0, 1000.0);
                 totalNeighborGroundT += ((nWater[GROUND_TEMP] > 150.0 && nWater[GROUND_TEMP] < 400.0) ? nWater[GROUND_TEMP] : water[GROUND_TEMP]);
                 totalNeighborPhase += nPhase;
                 numNeighbors += 1.0;
@@ -613,9 +663,9 @@ void main()
             }
           }
           if (numNeighbors > 0.0) { // prevent divide by 0
-            water[SNOW] = max(water[SNOW] + (totalNeighborSnow / numNeighbors - water[SNOW]) * snowSmoothingRate + snowSloughDelta, 0.0);
-            water[SOIL_MOISTURE] += (totalNeighborSoilMoisture / numNeighbors - water[SOIL_MOISTURE]) * moistureSmoothingRate;
-            water[GROUND_TEMP] += (totalNeighborGroundT / numNeighbors - water[GROUND_TEMP]) * 0.025;
+            water[SNOW] = clamp(max(water[SNOW] + (totalNeighborSnow / numNeighbors - water[SNOW]) * snowSmoothingRate + snowSloughDelta, 0.0), 0.0, 4000.0);
+            water[SOIL_MOISTURE] = clamp(water[SOIL_MOISTURE] + (totalNeighborSoilMoisture / numNeighbors - water[SOIL_MOISTURE]) * moistureSmoothingRate, 0.0, 1000.0);
+            water[GROUND_TEMP] = clamp(water[GROUND_TEMP] + (totalNeighborGroundT / numNeighbors - water[GROUND_TEMP]) * 0.025, CtoK(-60.0), CtoK(65.0));
             vec4 smoothedPhase = mix(precipPhase, totalNeighborPhase / numNeighbors, phaseSmoothingRate);
             // Preserve downhill runoff accumulation bias on top of gentle diffusion
             smoothedPhase[SURF_RUNOFF] = clamp(precipPhase[SURF_RUNOFF] * 0.96 + (totalNeighborPhase[SURF_RUNOFF] / numNeighbors) * 0.04 + runoffDelta * 0.45, 0.0, 1.0);
@@ -627,7 +677,7 @@ void main()
 
           // dynamic vegetation
           if (wall[TYPE] != WALLTYPE_RUNWAY) {
-            int vegetationGrowthRate = int(water[SOIL_MOISTURE] * sqrt(lightAboveSurface[SUNLIGHT]) * 0.01);
+            int vegetationGrowthRate = int(water[SOIL_MOISTURE] * sqrt(max(lightAboveSurface[SUNLIGHT], 0.0)) * 0.01);
 
             if (vegetationGrowthRate > 0 && int(iterNum) % ((100 / vegetationGrowthRate) * 100) == 0) {      // growth interval
               if (int(map_rangeC(realTempAboveSurface, CtoK(0.0), CtoK(25.0), 0., 127.)) > wall[VEGETATION]) // limit vegetation growth at lower temperatures
@@ -638,10 +688,11 @@ void main()
           int subInterval = int(iterNum) / 100;
 
           if (subInterval % (int(water[SOIL_MOISTURE] * 0.1 + water[SNOW] * 0.5) + 10) == 0 && wall[VEGETATION] >= minimalFireVegetation &&
-              (wallXmY0[TYPE] == WALLTYPE_FIRE || wallXpY0[TYPE] == WALLTYPE_FIRE || texture(waterTex, texCoordX0Yp)[SMOKE] > 4.5)) { // if left or right is on fire or fire is blowing over
+              (wallXmY0[TYPE] == WALLTYPE_FIRE || wallXpY0[TYPE] == WALLTYPE_FIRE || sanitizeFloat(texture(waterTex, uvU)[SMOKE], 0.0) > 4.5)) { // if left or right is on fire or fire is blowing over
             wall[TYPE] = WALLTYPE_FIRE;                                                                                               // spread fire
           }
         }
+        precipPhase = clamp(sanitizeVec4(precipPhase, vec4(0.0)), vec4(0.0), vec4(10.0, 1.0, 10.0, 1.0));
         break;
       }
       case WALLTYPE_WATER:
@@ -655,11 +706,11 @@ void main()
           float totalNeighborTemp = 0.0;
 
           if (wallXmY0[TYPE] == WALLTYPE_WATER) { // left is water
-            totalNeighborTemp += texture(baseTex, texCoordXmY0)[TEMPERATURE];
+            totalNeighborTemp += clamp(sanitizeFloat(texture(baseTex, uvL)[TEMPERATURE], CtoK(20.0)), CtoK(0.0), CtoK(maxWaterTemp));
             numNeighbors += 1.;
           }
           if (wallXpY0[TYPE] == WALLTYPE_WATER) { // right is water
-            totalNeighborTemp += texture(baseTex, texCoordXpY0)[TEMPERATURE];
+            totalNeighborTemp += clamp(sanitizeFloat(texture(baseTex, uvR)[TEMPERATURE], CtoK(20.0)), CtoK(0.0), CtoK(maxWaterTemp));
             numNeighbors += 1.;
           }
           if (numNeighbors > 0.) { // prevent devide by 0
@@ -670,7 +721,7 @@ void main()
             base[TEMPERATURE] = CtoK(25.0);
           }
 
-          float airTemperature = potentialToRealT(texture(baseTex, texCoordX0Yp)[TEMPERATURE], texCoordX0Yp.y);
+          float airTemperature = clamp(potentialToRealT(sanitizeFloat(texture(baseTex, uvU)[TEMPERATURE], defaultPotT), uvU.y), MIN_AIR_REAL_T, MAX_AIR_REAL_T);
 
           float netWaterHeating = 0.0;
           netWaterHeating += (airTemperature - base[TEMPERATURE]) * waterHeatExchangeRate; // water heated or cooled by the air above
@@ -690,7 +741,7 @@ void main()
           base[TEMPERATURE] += netWaterHeating / waterHeatCapacity * waterTempUpdateInterval;
         }
 
-        base[TEMPERATURE] = clamp(base[TEMPERATURE], CtoK(0.0), CtoK(maxWaterTemp)); // limit water temperature range
+        base[TEMPERATURE] = clamp(sanitizeFloat(base[TEMPERATURE], CtoK(20.0)), CtoK(0.0), CtoK(maxWaterTemp)); // limit water temperature range
 
         wall[VEGETATION] = 20;
         water[SOIL_MOISTURE] = 100.0;

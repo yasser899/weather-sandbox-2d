@@ -24,8 +24,9 @@ out vec4 fragmentColor;
 
 void main()
 {
-  vec4 cell = texture(anyTex, texCoord);
-  ivec2 wall = texture(wallTex, texCoord).xy;
+  vec2 uvC = vec2(fract(texCoord.x), clamp(texCoord.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
+  vec4 cell = texture(anyTex, uvC);
+  ivec2 wall = texture(wallTex, uvC).xy;
 
   float val = cell[quantityIndex] * dispMultiplier;
 

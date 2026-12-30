@@ -400,11 +400,17 @@ vec3 displayLightning(vec2 pos, float lightningTime, float currentLightningInten
 {
   vec2 lightningTexCoord = texCoord;
 
-  lightningTexCoord.x -= mod(pos.x, 1.);
+  float lDx = fract(texCoord.x) - fract(pos.x);
+  if (lDx > 0.5)
+    lDx -= 1.0;
+  else if (lDx < -0.5)
+    lDx += 1.0;
+  lightningTexCoord.x = lDx;
 
-  lightningTexCoord.y -= pos.y;
+  float safePosY = max(pos.y, 0.05);
+  lightningTexCoord.y -= safePosY;
 
-  float scaleMult = 1. / pos.y; // 1.0 means lightning is as tall as the simheight
+  float scaleMult = 1. / safePosY; // 1.0 means lightning is as tall as the simheight
 
   lightningTexCoord.x *= scaleMult * aspectRatios[0] / lightningTexAspect;
   lightningTexCoord.y *= -scaleMult;
@@ -427,7 +433,7 @@ vec3 displayLightning(vec2 pos, float lightningTime, float currentLightningInten
 
   if (lightningTime > 1.0) { // main bolt
     brightnessThreshold = 0.95;
-    currentLightningIntensity *= mainBoltBrightness;
+    currentLightningIntensity = min(max(currentLightningIntensity, 0.0) * mainBoltBrightness, 40000.0);
   } else {
     currentLightningIntensity = leaderBrightness;
   }
@@ -436,11 +442,11 @@ vec3 displayLightning(vec2 pos, float lightningTime, float currentLightningInten
 
   pixVal = max(pixVal, 0.0);
 
-  pixVal *= currentLightningIntensity;
+  pixVal = min(pixVal * currentLightningIntensity, 40.0);
 
   const vec3 lightningCol = vec3(0.70, 0.57, 1.0); // 0.584, 0.576, 1.0
 
-  vec3 outputColor = max(pixVal * lightningCol, vec3(0));
+  vec3 outputColor = clamp(pixVal * lightningCol, vec3(0.0), vec3(40.0));
 
   return outputColor;
 }
@@ -474,21 +480,23 @@ vec4 computeAirColor()
 
   // fragmentColor = vec4(vec3(light),1); return; // View light texture for debugging
 
-  float cloudwater = max(water[CLOUD], 0.0);
-  float precip = max(water[PRECIPITATION], 0.0);
+  float cloudwater = clamp(sanitizeFloat(water[CLOUD], 0.0), 0.0, MAX_CLOUD_WATER);
+  float precip = clamp(sanitizeFloat(water[PRECIPITATION], 0.0), 0.0, MAX_PRECIP_FIELD);
+  float smokeW = clamp(sanitizeFloat(water[SMOKE], 0.0), 0.0, MAX_SMOKE_VAL);
 
   // Precompute smooth phase weights so cloud/precip shaft tinting and particles share one continuous blend
-  float airTempK = potentialToRealT(base[TEMPERATURE]);
-  float TwC = KtoC(wetBulbTempK(airTempK, water[TOTAL]));
-  float pSum = precipPhase.r + precipPhase.g + precipPhase.b + precipPhase.a;
+  float airTempK = clamp(potentialToRealT(sanitizeFloat(base[TEMPERATURE], 288.0)), MIN_AIR_REAL_T, MAX_AIR_REAL_T);
+  float TwC = KtoC(wetBulbTempK(airTempK, clamp(sanitizeFloat(water[TOTAL], 0.0), 0.0, MAX_TOTAL_WATER)));
+  vec4 safePhase = max(sanitizeVec4(precipPhase, vec4(0.0)), vec4(0.0));
+  float pSum = safePhase.r + safePhase.g + safePhase.b + safePhase.a;
   float phaseBlend = smoothstep(0.0001, 0.0025, pSum);
   float fbRain = smoothstep(-0.3, 2.0, TwC);
   float fbSnow = 1.0 - fbRain;
   float invP = (pSum > 1e-6) ? (1.0 / pSum) : 0.0;
-  float wRain = mix(fbRain, precipPhase[PHASE_RAIN] * invP, phaseBlend);
-  float wSnow = mix(fbSnow, precipPhase[PHASE_SNOW] * invP, phaseBlend);
-  float wPellet = mix(0.0, precipPhase[PHASE_PELLET] * invP, phaseBlend);
-  float wHail = mix(0.0, precipPhase[PHASE_HAIL] * invP, phaseBlend);
+  float wRain = mix(fbRain, safePhase[PHASE_RAIN] * invP, phaseBlend);
+  float wSnow = mix(fbSnow, safePhase[PHASE_SNOW] * invP, phaseBlend);
+  float wPellet = mix(0.0, safePhase[PHASE_PELLET] * invP, phaseBlend);
+  float wHail = mix(0.0, safePhase[PHASE_HAIL] * invP, phaseBlend);
 
   // Original luminous cloud shading & density curve (seamless merging, no dark artificial borders)
   vec3 cloudCol = vec3(1.0 / (cloudwater * 0.005 + 1.0)); // 0.10 white to black
@@ -507,12 +515,12 @@ vec4 computeAirColor()
   float opacity;
   vec3 color;
 
-  if (water[SMOKE] > 0.0) {
+  if (smokeW > 0.0) {
     const vec3 smokeThinCol = vec3(0.8, 0.51, 0.26);
     const vec3 smokeThickCol = vec3(0., 0., 0.);
 
-    float smokeOpacity = clamp(1. - (1. / (water[SMOKE] + 1.)), 0.0, 1.0);
-    float fireIntensity = clamp((smokeOpacity - 0.8) * 25., 0.0, 1.0);
+    float smokeOpacity = clamp(1. - (1. / (smokeW + 1.)), 0.0, 1.0);
+    float fireIntensity = (smokeW > 4.0) ? clamp((smokeOpacity - 0.8) * 25., 0.0, 1.0) : 0.0;
 
     vec3 fireCol = fireIntensity > 0.0 ? (hsv2rgb(vec3(fireIntensity * 0.008, 0.98, 5.0)) * 1.0) : vec3(0.0); // 1.0, 0.7, 0.0
 
@@ -554,7 +562,7 @@ vec4 computeAirColor()
   }
 
   vec4 lightningData = texture(lightningDataTex, vec2(0.5));
-  float lightningIntensityParam = lightningData[INTENSITY];
+  float lightningIntensityParam = sanitizeFloat(lightningData[INTENSITY], 0.0);
   if (lightningIntensityParam > 0.0) {
     float lightningStartIterNum = lightningData[START_ITERNUM];
     float lightningTime = calcLightningTime(lightningStartIterNum);
@@ -569,11 +577,11 @@ vec4 computeAirColor()
 
 #define lightningOnLightBrightness 0.004 // 0.002
 
-      vec2 dist = vec2(lightningPos.x - texCoord.x, max((abs(lightningPos.y / 2. - texCoord.y) - 0.1), 0.));
+      vec2 dist = vec2(absHorizontalDist(lightningPos.x, texCoord.x), max((abs(lightningPos.y / 2. - texCoord.y) - 0.1), 0.));
       dist.x *= aspectRatios[0];
       float lightningOnLight = lightningOnLightBrightness / (dot(dist, dist) + 0.03);
       lightningOnLight *= currentLightningIntensity;
-      onLight += vec3(clamp(lightningOnLight, 0.0, 2.5));
+      onLight += vec3(clamp(sanitizeFloat(lightningOnLight, 0.0), 0.0, 2.5));
     }
   }
 
@@ -583,10 +591,11 @@ vec4 computeAirColor()
 vec4 getAirColor(vec2 fragCoordIn)
 {
   vec2 bndFragCoord = vec2(fragCoordIn.x, clamp(fragCoordIn.y, 0., resolution.y)); // bound y within range
+  vec2 bndUv = wrapSimUv(bndFragCoord * texelSize);
   bilerpWallVisBoth(baseTex, waterTex, wallTex, bndFragCoord, base, water);
-  wall = texture(wallTex, bndFragCoord * texelSize);                               // texCoord
+  wall = texture(wallTex, bndUv);
   precipPhase = (water[PRECIPITATION] > 0.002) ? bilerpWallVis(precipPhaseTex, wallTex, bndFragCoord) : vec4(0.0);
-  lightIntensity = texture(lightTex, bndFragCoord * texelSize)[0] / standardSunBrightness;
+  lightIntensity = clamp(sanitizeFloat(texture(lightTex, bndUv)[0], 0.0) / standardSunBrightness, 0.0, 4.0);
   return computeAirColor();
 }
 
@@ -604,14 +613,17 @@ void main()
 
   bool nightTime = abs(sunAngle) > 85.0 * deg2rad; // false = day time
   shadowLight = minShadowLight;
+  onLight = vec3(0.0);
 
   if (texCoord.y < 0.) {                           // < texelSize.y below simulation area
     vec2 bndFragCoord = vec2(fragCoord.x, 0.0);
-    vec2 surfUv0 = vec2(texCoord.x, texelSize.y * 0.5);
-    vec2 airUv0 = vec2(texCoord.x, texelSize.y * 1.5);
+    vec2 surfUv0 = vec2(fract(texCoord.x), texelSize.y * 0.5);
+    vec2 surfUv0L = vec2(fract(texCoord.x - texelSize.x), texelSize.y * 0.5);
+    vec2 surfUv0R = vec2(fract(texCoord.x + texelSize.x), texelSize.y * 0.5);
+    vec2 airUv0 = vec2(fract(texCoord.x), texelSize.y * 1.5);
     wall = texture(wallTex, surfUv0);
-    ivec4 wallL0 = texture(wallTex, surfUv0 - vec2(texelSize.x, 0.0));
-    ivec4 wallR0 = texture(wallTex, surfUv0 + vec2(texelSize.x, 0.0));
+    ivec4 wallL0 = texture(wallTex, surfUv0L);
+    ivec4 wallR0 = texture(wallTex, surfUv0R);
     water = bilerpWallVis(waterTex, wallTex, bndFragCoord);
     vec4 surfState0 = (wall[VERT_DISTANCE] >= -1) ? texture(precipPhaseTex, surfUv0) : vec4(0.0);
     float airRain0 = 0.0;
@@ -627,8 +639,8 @@ void main()
     float slopeGrad0 = float(wallR0[VERT_DISTANCE] - wallL0[VERT_DISTANCE]) * 0.5;
     float slopeSteep0 = clamp(abs(slopeGrad0) * 0.52, 0.0, 1.0);
     float snowC0 = max(texture(waterTex, surfUv0)[SNOW], 0.0);
-    float snowL0 = (wallL0[VERT_DISTANCE] == 0) ? max(texture(waterTex, surfUv0 - vec2(texelSize.x, 0.0))[SNOW], 0.0) : snowC0;
-    float snowR0 = (wallR0[VERT_DISTANCE] == 0) ? max(texture(waterTex, surfUv0 + vec2(texelSize.x, 0.0))[SNOW], 0.0) : snowC0;
+    float snowL0 = (wallL0[VERT_DISTANCE] == 0) ? max(texture(waterTex, surfUv0L)[SNOW], 0.0) : snowC0;
+    float snowR0 = (wallR0[VERT_DISTANCE] == 0) ? max(texture(waterTex, surfUv0R)[SNOW], 0.0) : snowC0;
     float fx0 = fract(fragCoord.x);
     float surfSnow0 = (fx0 < 0.5) ? mix(snowL0, snowC0, fx0 + 0.5) : mix(snowC0, snowR0, fx0 - 0.5);
 
@@ -636,25 +648,26 @@ void main()
 
     color = getWallColorEx(depth, max(1.0 + depth, 0.0), slopeSteep0, clamp(slopeGrad0, -1.0, 1.0), airRain0, surfState0, float(wall[VEGETATION]), surfSnow0);
 
-    lightIntensity = texture(lightTex, vec2(texCoord.x, texelSize.y))[0] / standardSunBrightness; // sample lowest part of sim area
+    lightIntensity = clamp(sanitizeFloat(texture(lightTex, vec2(fract(texCoord.x), texelSize.y))[0], 0.0) / standardSunBrightness, 0.0, 4.0); // sample lowest part of sim area
     lightIntensity *= pow(0.5, -fragCoord.y);                                                     // 0.5 should be same as in lightingshader deeper is darker
 
   } else {
     vec2 bndFragCoord = vec2(fragCoord.x, clamp(fragCoord.y, 0., resolution.y)); // bound y within range
+    vec2 bndUv = wrapSimUv(bndFragCoord * texelSize);
     bilerpWallVisBoth(baseTex, waterTex, wallTex, bndFragCoord, base, water);
-    wall = texture(wallTex, bndFragCoord * texelSize);                           // texCoord
-    lightIntensity = texture(lightTex, bndFragCoord * texelSize)[0] / standardSunBrightness;
+    wall = texture(wallTex, bndUv);
+    lightIntensity = clamp(sanitizeFloat(texture(lightTex, bndUv)[0], 0.0) / standardSunBrightness, 0.0, 4.0);
 
-    float realTemp = potentialToRealT(base[TEMPERATURE]);
+    float realTemp = clamp(potentialToRealT(sanitizeFloat(base[TEMPERATURE], 288.0)), MIN_AIR_REAL_T, MAX_AIR_REAL_T);
 
     // fragmentColor = vec4(vec3(light),1); return; // View light texture for debugging
 
     if (wall[DISTANCE] == 0) { // is wall
                                // color = getWallColor(texCoord);
 
-      ivec4 wallXmY0 = texture(wallTex, texCoordXmY0);
-      ivec4 wallXpY0 = texture(wallTex, texCoordXpY0);
-      vec4 surfState = (wall[VERT_DISTANCE] >= -1) ? texture(precipPhaseTex, bndFragCoord * texelSize) : vec4(0.0);
+      ivec4 wallXmY0 = texture(wallTex, wrapSimUv(texCoordXmY0));
+      ivec4 wallXpY0 = texture(wallTex, wrapSimUv(texCoordXpY0));
+      vec4 surfState = (wall[VERT_DISTANCE] >= -1) ? texture(precipPhaseTex, bndUv) : vec4(0.0);
 
       switch (wall[TYPE]) {
         // case WALLTYPE_INERT:
@@ -680,11 +693,12 @@ void main()
             onLight += vec3(0.84, 0.93, 1.0) * glazeR * (0.14 + 0.36 * lightIntensity);
           }
           if (runwaySnow < 0.7) {
-            vec4 phaseAboveR = texture(precipPhaseTex, texCoordX0Yp);
+            vec2 uvUpR = wrapSimUv(texCoordX0Yp);
+            vec4 phaseAboveR = texture(precipPhaseTex, uvUpR);
             float pSumR = phaseAboveR.r + phaseAboveR.g + phaseAboveR.b + phaseAboveR.a;
-            float fbRainR = smoothstep(CtoK(-0.4), CtoK(1.8), potentialToRealT(texture(baseTex, texCoordX0Yp)[TEMPERATURE], texCoordX0Yp.y));
+            float fbRainR = smoothstep(CtoK(-0.4), CtoK(1.8), potentialToRealT(texture(baseTex, uvUpR)[TEMPERATURE], uvUpR.y));
             float rFracR = (pSumR > 1e-6) ? (phaseAboveR[PHASE_RAIN] / pSumR) : fbRainR;
-            float airRainR = texture(waterTex, texCoordX0Yp)[PRECIPITATION] * mix(fbRainR, rFracR, smoothstep(0.0001, 0.0025, pSumR));
+            float airRainR = texture(waterTex, uvUpR)[PRECIPITATION] * mix(fbRainR, rFracR, smoothstep(0.0001, 0.0025, pSumR));
             float wetR = clamp(smoothstep(18.0, 48.0, water[SOIL_MOISTURE]) * 0.50 + smoothstep(0.004, 0.12, airRainR) * 0.70 + surfState[SURF_RUNOFF] * 0.75, 0.0, 1.0) * (1.0 - runwaySnow);
             color *= mix(1.0, 0.64, wetR * (1.0 - smoothstep(0.0, 0.55, surfDepthR)));
             onLight += vec3(0.76, 0.87, 1.0) * wetR * (1.0 - smoothstep(0.0, 0.34, surfDepthR)) * (0.06 + 0.18 * lightIntensity);
@@ -715,28 +729,29 @@ void main()
         float airRainAbove = 0.0;
         float surfSnowW = max(water[SNOW], 0.0);
         if (wall[VERT_DISTANCE] == 0) {
-          vec4 phaseAbove = texture(precipPhaseTex, texCoordX0Yp);
+          vec2 uvUpA = wrapSimUv(texCoordX0Yp);
+          vec4 phaseAbove = texture(precipPhaseTex, uvUpA);
           float pSumA = phaseAbove.r + phaseAbove.g + phaseAbove.b + phaseAbove.a;
-          float fbRainA = smoothstep(CtoK(-0.4), CtoK(1.8), potentialToRealT(texture(baseTex, texCoordX0Yp)[TEMPERATURE], texCoordX0Yp.y));
+          float fbRainA = smoothstep(CtoK(-0.4), CtoK(1.8), potentialToRealT(texture(baseTex, uvUpA)[TEMPERATURE], uvUpA.y));
           float rFracA = (pSumA > 1e-6) ? (phaseAbove[PHASE_RAIN] / pSumA) : fbRainA;
-          airRainAbove = texture(waterTex, texCoordX0Yp)[PRECIPITATION] * mix(fbRainA, rFracA, smoothstep(0.0001, 0.0025, pSumA));
+          airRainAbove = texture(waterTex, uvUpA)[PRECIPITATION] * mix(fbRainA, rFracA, smoothstep(0.0001, 0.0025, pSumA));
 
           // Interpolate surface snow across diagonal slope neighbors so wall snow skin never steps abruptly
-          vec2 lUv = texCoordXmY0;
+          vec2 lUv = wrapSimUv(texCoordXmY0);
           if (wallXmY0[VERT_DISTANCE] != 0) {
-            if (texture(wallTex, texCoordXmY0 + vec2(0.0, texelSize.y))[VERT_DISTANCE] == 0)
-              lUv = texCoordXmY0 + vec2(0.0, texelSize.y);
-            else if (texture(wallTex, texCoordXmY0 - vec2(0.0, texelSize.y))[VERT_DISTANCE] == 0)
-              lUv = texCoordXmY0 - vec2(0.0, texelSize.y);
+            if (texture(wallTex, wrapSimUv(texCoordXmY0 + vec2(0.0, texelSize.y)))[VERT_DISTANCE] == 0)
+              lUv = wrapSimUv(texCoordXmY0 + vec2(0.0, texelSize.y));
+            else if (texture(wallTex, wrapSimUv(texCoordXmY0 - vec2(0.0, texelSize.y)))[VERT_DISTANCE] == 0)
+              lUv = wrapSimUv(texCoordXmY0 - vec2(0.0, texelSize.y));
           }
-          vec2 rUv = texCoordXpY0;
+          vec2 rUv = wrapSimUv(texCoordXpY0);
           if (wallXpY0[VERT_DISTANCE] != 0) {
-            if (texture(wallTex, texCoordXpY0 + vec2(0.0, texelSize.y))[VERT_DISTANCE] == 0)
-              rUv = texCoordXpY0 + vec2(0.0, texelSize.y);
-            else if (texture(wallTex, texCoordXpY0 - vec2(0.0, texelSize.y))[VERT_DISTANCE] == 0)
-              rUv = texCoordXpY0 - vec2(0.0, texelSize.y);
+            if (texture(wallTex, wrapSimUv(texCoordXpY0 + vec2(0.0, texelSize.y)))[VERT_DISTANCE] == 0)
+              rUv = wrapSimUv(texCoordXpY0 + vec2(0.0, texelSize.y));
+            else if (texture(wallTex, wrapSimUv(texCoordXpY0 - vec2(0.0, texelSize.y)))[VERT_DISTANCE] == 0)
+              rUv = wrapSimUv(texCoordXpY0 - vec2(0.0, texelSize.y));
           }
-          float snC = max(texture(waterTex, bndFragCoord * texelSize)[SNOW], 0.0);
+          float snC = max(texture(waterTex, bndUv)[SNOW], 0.0);
           float snL = (texture(wallTex, lUv)[VERT_DISTANCE] == 0) ? max(texture(waterTex, lUv)[SNOW], 0.0) : snC;
           float snR = (texture(wallTex, rUv)[VERT_DISTANCE] == 0) ? max(texture(waterTex, rUv)[SNOW], 0.0) : snC;
           float fxW = fract(fragCoord.x);
@@ -768,7 +783,7 @@ void main()
           waveSignalR += sin(fragCoord.x * freqs[i] - iterNum * speeds[i] + phases[i]) * amps[i];
         }
 
-        vec4 baseX0Yp = texture(baseTex, texCoordX0Yp);
+        vec4 baseX0Yp = texture(baseTex, wrapSimUv(texCoordX0Yp));
         float windSpeed = baseX0Yp[VX] * 10.;
 
         // combine based on wind direction
@@ -784,14 +799,14 @@ void main()
         }
 
         // draw 45° slopes under water
-        ivec4 wallX0YmW = texture(wallTex, texCoordX0Ym);
+        ivec4 wallX0YmW = texture(wallTex, wrapSimUv(texCoordX0Ym));
         float localX = fract(fragCoord.x);
         float localY = fract(fragCoord.y);
 
         if (wallXmY0[DISTANCE] == 0 && wallXmY0[TYPE] != WALLTYPE_WATER && (fragCoord.y < 1. || wallX0YmW[TYPE] != WALLTYPE_WATER)) { // wall to the left and below
           if (localX + localY < 1.0) {
             opacity = 1.0;
-            water = texture(waterTex, texCoord);
+            water = texture(waterTex, bndUv);
             color = getWallColor(float(-wall[VERT_DISTANCE]) - localY);
             shadowLight = minShadowLight;
           }
@@ -799,7 +814,7 @@ void main()
         if (wallXpY0[DISTANCE] == 0 && wallXpY0[TYPE] != WALLTYPE_WATER && (fragCoord.y < 1. || wallX0YmW[TYPE] != WALLTYPE_WATER)) { // wall to the right and below
           if (localY - localX < 0.0) {
             opacity = 1.0;
-            water = texture(waterTex, texCoord);
+            water = texture(waterTex, bndUv);
             color = getWallColor(float(-wall[VERT_DISTANCE]) - localY);
             shadowLight = minShadowLight;
           }
@@ -841,7 +856,7 @@ void main()
       if (wall[VERT_DISTANCE] >= 0 && wall[VERT_DISTANCE] < 10) { // near surface
         float localX = fract(fragCoord.x);
         float localY = fract(fragCoord.y);
-        ivec4 wallX0Ym = texture(wallTex, texCoordX0Ym);
+        ivec4 wallX0Ym = texture(wallTex, wrapSimUv(texCoordX0Ym));
 
 #define texAspect 2560. / 4096. // height / width of tree texture
 #define maxTreeHeight 40.       // height in meters when vegetation max = 127
@@ -908,12 +923,12 @@ void main()
 
 
       if (wall[VERT_DISTANCE] == 1) {                                                 // 1 above surface
-        ivec4 wallXmY0 = texture(wallTex, texCoordXmY0);
-        ivec4 wallXpY0 = texture(wallTex, texCoordXpY0);
+        ivec4 wallXmY0 = texture(wallTex, wrapSimUv(texCoordXmY0));
+        ivec4 wallXpY0 = texture(wallTex, wrapSimUv(texCoordXpY0));
         bool leftSlope = (wallXmY0[DISTANCE] == 0 && wall[TYPE] != WALLTYPE_WATER);
         bool rightSlope = (wallXpY0[DISTANCE] == 0 && wall[TYPE] != WALLTYPE_WATER);
         float airPrecipCell = max(water[PRECIPITATION], 0.0);
-        vec4 surfStateBelow = texture(precipPhaseTex, texCoordX0Ym); // [GLAZE, SLUSH, HAIL, RUNOFF]
+        vec4 surfStateBelow = texture(precipPhaseTex, wrapSimUv(texCoordX0Ym)); // [GLAZE, SLUSH, HAIL, RUNOFF]
 
         // Real hydrometeor fractions falling onto this surface cell (smoothly blended, no hard cliff)
         float pSumG = precipPhase.r + precipPhase.g + precipPhase.b + precipPhase.a;
@@ -947,12 +962,12 @@ void main()
           dSnowSurf = min((localX + localY - 1.0) * 0.7071, (localY - localX) * 0.7071);
         } else {
           // Soft concave drift fillet where a flat cell meets an adjacent diagonal slope wall
-          ivec4 wallXmYm = texture(wallTex, texCoordXmY0 - vec2(0.0, texelSize.y));
-          ivec4 wallXpYm = texture(wallTex, texCoordXpY0 - vec2(0.0, texelSize.y));
-          if (texture(wallTex, texCoordXmY0 - vec2(texelSize.x, 0.0))[DISTANCE] == 0 && wallXmY0[DISTANCE] > 0 && wallXmYm[DISTANCE] == 0) {
+          ivec4 wallXmYm = texture(wallTex, wrapSimUv(texCoordXmY0 - vec2(0.0, texelSize.y)));
+          ivec4 wallXpYm = texture(wallTex, wrapSimUv(texCoordXpY0 - vec2(0.0, texelSize.y)));
+          if (texture(wallTex, wrapSimUv(texCoordXmY0 - vec2(texelSize.x, 0.0)))[DISTANCE] == 0 && wallXmY0[DISTANCE] > 0 && wallXmYm[DISTANCE] == 0) {
             dSnowSurf = min(dSnowSurf, (localX + localY) * 0.7071);
           }
-          if (texture(wallTex, texCoordXpY0 + vec2(texelSize.x, 0.0))[DISTANCE] == 0 && wallXpY0[DISTANCE] > 0 && wallXpYm[DISTANCE] == 0) {
+          if (texture(wallTex, wrapSimUv(texCoordXpY0 + vec2(texelSize.x, 0.0)))[DISTANCE] == 0 && wallXpY0[DISTANCE] > 0 && wallXpYm[DISTANCE] == 0) {
             dSnowSurf = min(dSnowSurf, (1.0 - localX + localY) * 0.7071);
           }
         }
@@ -976,17 +991,17 @@ void main()
         vec4 texCol = vec4(0.0);
         float surfaceSnow = 0.0;
         if (wallX0Ym[TYPE] == WALLTYPE_LAND || wallX0Ym[TYPE] == WALLTYPE_URBAN || wallX0Ym[TYPE] == WALLTYPE_INDUSTRIAL || wallX0Ym[TYPE] == WALLTYPE_RUNWAY) { // land/surface below
-          vec4 surfaceWater = texture(waterTex, texCoordX0Ym);                     // snow on land below
+          vec4 surfaceWater = texture(waterTex, wrapSimUv(texCoordX0Ym));          // snow on land below
           float snowC = max(surfaceWater[SNOW], 0.0);
 
           // Sample true surface wall cells at x-1 and x+1 (follows 45° terrain steps cleanly)
-          vec2 leftWallUv = leftSlope ? texCoordXmY0 : (texCoordXmY0 - vec2(0.0, texelSize.y));
+          vec2 leftWallUv = wrapSimUv(leftSlope ? texCoordXmY0 : (texCoordXmY0 - vec2(0.0, texelSize.y)));
           if (!leftSlope && texture(wallTex, leftWallUv)[DISTANCE] != 0) {
-            leftWallUv = texCoordXmY0 - vec2(0.0, texelSize.y * 2.0);
+            leftWallUv = wrapSimUv(texCoordXmY0 - vec2(0.0, texelSize.y * 2.0));
           }
-          vec2 rightWallUv = rightSlope ? texCoordXpY0 : (texCoordXpY0 - vec2(0.0, texelSize.y));
+          vec2 rightWallUv = wrapSimUv(rightSlope ? texCoordXpY0 : (texCoordXpY0 - vec2(0.0, texelSize.y)));
           if (!rightSlope && texture(wallTex, rightWallUv)[DISTANCE] != 0) {
-            rightWallUv = texCoordXpY0 - vec2(0.0, texelSize.y * 2.0);
+            rightWallUv = wrapSimUv(texCoordXpY0 - vec2(0.0, texelSize.y * 2.0));
           }
           bool leftIsWall = (texture(wallTex, leftWallUv)[DISTANCE] == 0);
           bool rightIsWall = (texture(wallTex, rightWallUv)[DISTANCE] == 0);
@@ -1060,8 +1075,8 @@ void main()
         if (leftSlope) { // wall to the left (slopes downhill to the right)
           if (localX + localY < 1.0) {
             opacity = 1.0;
-            water = texture(waterTex, texCoordXmY0);
-            vec4 slopeSurfState = texture(precipPhaseTex, texCoordXmY0);
+            water = texture(waterTex, wrapSimUv(texCoordXmY0));
+            vec4 slopeSurfState = texture(precipPhaseTex, wrapSimUv(texCoordXmY0));
             float slopeSurfDepth = (1.0 - localX - localY) * 0.7071;
             color = getWallColorEx(slopeSurfDepth - 1.0, slopeSurfDepth, 0.55, 0.7071, airRainCell, slopeSurfState, float(wallXmY0[VEGETATION]), max(water[SNOW], 0.0));
             shadowLight = minShadowLight; // fire should not light ground
@@ -1070,8 +1085,8 @@ void main()
         if (rightSlope) { // wall to the right (slopes downhill to the left)
           if (localY - localX < 0.0) {
             opacity = 1.0;
-            water = texture(waterTex, texCoordXpY0);
-            vec4 slopeSurfState = texture(precipPhaseTex, texCoordXpY0);
+            water = texture(waterTex, wrapSimUv(texCoordXpY0));
+            vec4 slopeSurfState = texture(precipPhaseTex, wrapSimUv(texCoordXpY0));
             float slopeSurfDepth = (localX - localY) * 0.7071;
             color = getWallColorEx(slopeSurfDepth - 1.0, slopeSurfDepth, 0.55, -0.7071, airRainCell, slopeSurfState, float(wallXpY0[VEGETATION]), max(water[SNOW], 0.0));
             shadowLight = minShadowLight; // fire should not light ground
@@ -1079,10 +1094,10 @@ void main()
         }
       } else if (wall[VERT_DISTANCE] == 2) {
         // C1-continuous convex corner snow cap joining adjacent 45° slope and flat plateau (zero clipped shelves/triangles)
-        ivec4 wallXmY0 = texture(wallTex, texCoordXmY0);
-        ivec4 wallXpY0 = texture(wallTex, texCoordXpY0);
-        vec2 leftDiagUv = texCoordXmY0 - vec2(0.0, texelSize.y);
-        vec2 rightDiagUv = texCoordXpY0 - vec2(0.0, texelSize.y);
+        ivec4 wallXmY0 = texture(wallTex, wrapSimUv(texCoordXmY0));
+        ivec4 wallXpY0 = texture(wallTex, wrapSimUv(texCoordXpY0));
+        vec2 leftDiagUv = wrapSimUv(texCoordXmY0 - vec2(0.0, texelSize.y));
+        vec2 rightDiagUv = wrapSimUv(texCoordXpY0 - vec2(0.0, texelSize.y));
         ivec4 wallXmYm = texture(wallTex, leftDiagUv);
         ivec4 wallXpYm = texture(wallTex, rightDiagUv);
         bool capLeft = (wallXmYm[DISTANCE] == 0 && wallXmYm[TYPE] != WALLTYPE_WATER && wallXmY0[DISTANCE] > 0 && wallX0Ym[DISTANCE] > 0);
@@ -1144,14 +1159,14 @@ void main()
   vec3 finalLight = sunColor(scatering) * lightIntensity;
 
 
-  if (fract(cursor.w) > 0.5) {                                               // enable flashlight
-    vec2 vecFromMouse = cursor.xy - texCoord;
+  if (fract(cursor.w) > 0.5) {                                               // enable flashlight (wrapped seamlessly across u = 0 / 1)
+    vec2 vecFromMouse = vec2(absHorizontalDist(cursor.x, texCoord.x), cursor.y - texCoord.y);
     vecFromMouse.x *= texelSize.y / texelSize.x;                             // aspect ratio correction to make it a circle
                                                                              // shadowLight += max(1. / (1.+length(vecFromMouse)*5.0),0.0); // point light
     shadowLight += max(cos(min(length(vecFromMouse) * 5.0, 2.)) * 1.0, 0.0); // smooth flashlight
   }
 
-  vec3 ambientLight = texture(ambientLightTex, texCoord).rgb;
+  vec3 ambientLight = texture(ambientLightTex, vec2(fract(texCoord.x), clamp(texCoord.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5))).rgb;
   if (any(isnan(ambientLight)) || any(isinf(ambientLight))) {
     ambientLight = vec3(0.0);
   }
@@ -1163,8 +1178,13 @@ void main()
   finalLight += vec3(shadowLight) + onLight;
 
   opacity += length(emittedLight);
-  opacity = clamp(opacity, 0.0, 1.0);
-  fragmentColor = vec4(max(color * finalLight, 0.) + emittedLight, opacity);
+  opacity = clamp(sanitizeFloat(opacity, 0.0), 0.0, 1.0);
+  vec3 outRgb = max(color * finalLight, vec3(0.0)) + emittedLight;
+  if (any(isnan(outRgb)) || any(isinf(outRgb))) {
+    outRgb = vec3(0.0);
+  }
+  outRgb = clamp(outRgb, vec3(0.0), vec3(64.0)); // prevents RGBA16F hdrFBO overflow on mobile GPUs
+  fragmentColor = vec4(outRgb, opacity);
 
   drawCursor(cursor, view); // over everything else
 }

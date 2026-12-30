@@ -39,12 +39,18 @@ const float dryLapse = 0.; // definition needed for common.glsl
 
 vec4 displayA380(vec2 pos, float angle, out vec3 emittedLight, out vec3 onLight)
 {
+  emittedLight = vec3(0.0);
+  onLight = vec3(0.0);
   vec2 planeTexCoord = texCoord;
 
   bool planeDir = planeDirectionAndGearPos[0] == 1.; // true = left, false = right
 
-  planeTexCoord.x -= mod(pos.x, 1.);
-  // planeTexCoord.x = realMod(planeTexCoord.x, 1.0);
+  float planeDx = fract(texCoord.x) - fract(pos.x);
+  if (planeDx > 0.5)
+    planeDx -= 1.0;
+  else if (planeDx < -0.5)
+    planeDx += 1.0;
+  planeTexCoord.x = planeDx;
   planeTexCoord.y -= pos.y;
   float cellHeight = simHeight / resolution.y;
 
@@ -92,7 +98,7 @@ vec4 displayA380(vec2 pos, float angle, out vec3 emittedLight, out vec3 onLight)
   emittedLight += vec3(1., 1., 1.) * 20. * max(7. - length(planeFragCoord - vec2(planeDir ? 861. : 138., 286.)), 0.) * ((T > 0.0 && T < 0.05) ? 1. : 0.);                   // Tail white beacon light
 
 
-  float planeCenterLight = texture(lightTex, pos)[0]; // W/m2
+  float planeCenterLight = texture(lightTex, wrapSimUv(pos))[0]; // W/m2
 
   if (planeCenterLight < 100.0) {                     // if dark
 
@@ -119,19 +125,10 @@ vec4 displayA380(vec2 pos, float angle, out vec3 emittedLight, out vec3 onLight)
 
 void main()
 {
-  vec2 lightTexCoord = vec2(texCoord.x, min(texCoord.y + texelSize.y * 0.5, 1.0 - texelSize.y)); // limit vertical sample position to top of simulation
+  vec2 lightTexCoord = vec2(fract(texCoord.x), clamp(texCoord.y + texelSize.y * 0.5, texelSize.y * 0.5, 1.0 - texelSize.y)); // limit vertical sample position to top of simulation
 
-  light = texture(lightTex, lightTexCoord)[0] / standardSunBrightness;
-  ambientLight = texture(ambientLightTex, texCoord).rgb;
-
-  // vec3 topBackgroundCol = vec3(0.0, 0.0, 0.0);      // 0.15 dark blue
-  // vec3 bottemBackgroundCol = vec3(0.20, 0.66, 1.0); // vec3(0.35, 0.58, 0.80) milky white blue
-  // vec3 bottemBackgroundCol = vec3(0.40, 0.76, 1.0); // vec3(0.35, 0.58, 0.80) milky white blue
-
-  // vec3 mixedCol = mix(bottemBackgroundCol, topBackgroundCol, clamp(pow(texCoord.y * 0.35, 0.5), 0., 1.)); // 0.2
-
-  // vec3 mixedCol = mix(bottemBackgroundCol, topBackgroundCol, clamp(texCoord.y, 0., 1.)); // 0.2
-
+  light = clamp(sanitizeFloat(texture(lightTex, lightTexCoord)[0], 0.0) / standardSunBrightness, 0.0, 4.0);
+  ambientLight = texture(ambientLightTex, vec2(fract(texCoord.x), clamp(texCoord.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5))).rgb;
 
   float hue = 0.6;
   float sat = map_rangeC(texCoord.y, 0., 2.5, 0.7, 1.0); // more blue at the top
@@ -160,7 +157,11 @@ void main()
   ambientLight = clamp(ambientLight, vec3(0.0), vec3(2.0));
   finalColor += ambientLight * 0.1 * airDensityFactor / standardSunBrightness;
 
-  finalColor += airplaneLights;
+  finalColor += clamp(airplaneLights, vec3(0.0), vec3(40.0));
+  if (any(isnan(finalColor)) || any(isinf(finalColor))) {
+    finalColor = vec3(0.0);
+  }
+  finalColor = clamp(finalColor, vec3(0.0), vec3(64.0));
 
   fragmentColor = vec4(finalColor, 1.0);
 }

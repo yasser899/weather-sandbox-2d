@@ -37,9 +37,11 @@ uniform float wrapX; // 1.0 when horizontal wrapping is active, 0.0 otherwise
 // Minimal Stull (2011) wet-bulb helper for supercooled freezing-rain & wet-snow distinction
 float calcTwC(float T_K, float W)
 {
-  float T = T_K - 273.15;
-  float sat = pow(max(T_K, 150.0) / 250.0, 17.0);
-  float RH = clamp((W / max(sat, 1e-6)) * 100.0, 5.0, 100.0);
+  float safeTK = clamp((isnan(T_K) || isinf(T_K)) ? 273.15 : T_K, 150.0, 355.0);
+  float safeW = max((isnan(W) || isinf(W)) ? 0.0 : W, 0.0);
+  float T = safeTK - 273.15;
+  float sat = pow(safeTK / 250.0, 17.0);
+  float RH = clamp((safeW / max(sat, 1e-6)) * 100.0, 5.0, 100.0);
   float TwStull = T * atan(0.151977 * sqrt(RH + 8.313659))
                 + atan(T + RH)
                 - atan(RH - 1.676331)
@@ -52,7 +54,8 @@ float calcTwC(float T_K, float W)
 void main()
 {
   // Hardware-clip inactive or invalid/NaN droplets immediately before rasterization
-  if (mass[0] < 0.0 || isnan(dropPosition.x) || isnan(dropPosition.y) || isinf(dropPosition.x) || isinf(dropPosition.y)) {
+  if (!(mass[0] >= 0.0) || isnan(mass[1]) || isinf(mass[1]) || isnan(density) || isinf(density) ||
+      isnan(dropPosition.x) || isnan(dropPosition.y) || isinf(dropPosition.x) || isinf(dropPosition.y)) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 1.0;
     return;
@@ -66,7 +69,8 @@ void main()
     return;
   }
 
-  vec2 outpos = dropPosition;
+  float wrappedClipX = fract((dropPosition.x + 1.0) * 0.5) * 2.0 - 1.0;
+  vec2 outpos = vec2(wrappedClipX, dropPosition.y);
   outpos.x += wrapShift;
   outpos.x += view.x;
   outpos.y += view.y * aspectRatios[0];
@@ -80,10 +84,10 @@ void main()
     return;
   }
 
-  vec2 simUv = dropPosition * 0.5 + 0.5;
+  vec2 simUv = vec2(fract(dropPosition.x * 0.5 + 0.5), clamp(dropPosition.y * 0.5 + 0.5, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
   ivec4 wallSample = texture(wallTex, simUv);
   // Never render droplets inside or underneath terrain walls (handles signed int8 safely)
-  if (simUv.y < 0.0 || simUv.y > 1.0 || wallSample[1] == 0) {
+  if (dropPosition.y < -1.0 || dropPosition.y > 1.0 || wallSample[1] == 0) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 1.0;
     return;

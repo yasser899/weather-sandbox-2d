@@ -1,5 +1,6 @@
 #version 300 es
 precision highp float;
+precision highp sampler2D;
 precision highp isampler2D;
 
 in vec2 texCoord;
@@ -30,7 +31,7 @@ void main()
   // vec4 base = texture(baseTex, texCoord);
   //  vec4 base = bilerp(baseTex, fragCoord);
   vec4 base = bilerpWall(baseTex, wallTex, fragCoord);
-  ivec2 wall = texture(wallTex, texCoord).xy;
+  ivec2 wall = texture(wallTex, wrapSimUv(texCoord)).xy;
 
   float realTempC = KtoC(potentialToRealT(base[3]));
 

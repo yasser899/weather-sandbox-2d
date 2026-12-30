@@ -9,37 +9,43 @@ in vec2 texCoordX0Ym; // down
 
 uniform sampler2D baseTex;
 uniform isampler2D wallTex;
+uniform vec2 texelSize;
 
 layout(location = 0) out vec4 base;
 layout(location = 2) out ivec4 wall;
 
+float safeF(float v, float fb) { return (isnan(v) || isinf(v)) ? fb : v; }
+
 void main()
 {
-  base = texture(baseTex, texCoord);
-  vec4 baseXmY0 = texture(baseTex, texCoordXmY0);
-  vec4 baseX0Ym = texture(baseTex, texCoordX0Ym);
+  vec2 uvC = vec2(fract(texCoord.x), clamp(texCoord.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
+  vec2 uvL = vec2(fract(texCoordXmY0.x), uvC.y);
+  vec2 uvD = vec2(uvC.x, clamp(texCoordX0Ym.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
 
-  wall = texture(wallTex, texCoord); // pass trough
+  base = texture(baseTex, uvC);
+  vec4 baseXmY0 = texture(baseTex, uvL);
+  vec4 baseX0Ym = texture(baseTex, uvD);
 
-  ivec2 wallX0Ym = texture(wallTex, texCoordX0Ym).xy;
-  if (wallX0Ym[1] == 0 && wallX0Ym[0] == 1) { // cell below is land wall
-    if (baseX0Ym[3] > 500.0) {
-      base[3] -= clamp(baseX0Ym[3] - 1000.0, -25.0, 25.0); // Snow melting cools air (guards legacy 0.0 wall sentinels)
+  wall = texture(wallTex, uvC); // pass trough
+
+  ivec2 wallX0Ym = texture(wallTex, uvD).xy;
+  if (wall[1] != 0 && wallX0Ym[1] == 0 && wallX0Ym[0] == 1) { // air above land wall
+    float meltSig = safeF(baseX0Ym[3], 1000.0);
+    if (meltSig > 500.0) {
+      base[3] -= clamp(meltSig - 1000.0, -25.0, 25.0); // Snow melting cools air (guards legacy 0.0 wall sentinels)
     }
   }
 
-  // if(wall[1] == 0) // if this is wall
-  //    base[0] = 0.; // set velocity to 0
+  float vxL = clamp(safeF(baseXmY0[0], 0.0), -0.45, 0.45);
+  float vxC = clamp(safeF(base[0], 0.0), -0.45, 0.45);
+  float vyD = clamp(safeF(baseX0Ym[1], 0.0), -0.45, 0.45);
+  float vyC = clamp(safeF(base[1], 0.0), -0.45, 0.45);
 
-  //  if(texCoord.y > 0.99){ // keep pressure at top close to 0
-  //     base[2] *= 0.995; // 0.999
-  //     base[2] -= 0.001;
-  // }
-
-  //  if(texCoord.y > 0.2)
-  //    base[3] -= 0.0005;
-
+  base[0] = vxC;
+  base[1] = vyC;
   // pressure changes proportional to the net in or outflow, to or from the cell.
-  // 0.05 - 0.49   was 0.40, lower multiplier dampenes pressure waves.
-  base[2] += (baseXmY0[0] - base[0] + baseX0Ym[1] - base[1]) * 0.45;
+  base[2] = clamp(safeF(base[2], 0.0) + (vxL - vxC + vyD - vyC) * 0.45, -1.5, 1.5);
+  if (isnan(base[3]) || isinf(base[3])) {
+    base[3] = (wall[1] == 0) ? 1000.0 : 288.0;
+  }
 }

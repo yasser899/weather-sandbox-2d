@@ -14,6 +14,10 @@ out vec3 fragmentColor;
 void main()
 {
   vec3 outputCol = texture(hdrTex, texCoord).rgb;
+  if (any(isnan(outputCol)) || any(isinf(outputCol))) {
+    outputCol = vec3(0.0);
+  }
+  outputCol = clamp(outputCol, vec3(0.0), vec3(64.0));
 
   float peak = max(outputCol.r, max(outputCol.g, outputCol.b));
   const float threshold = 1.15;
@@ -21,7 +25,7 @@ void main()
   float soft = clamp(peak - threshold + knee, 0.0, 2.0 * knee);
   soft = (soft * soft) / (4.0 * knee + 1e-5);
   float contrib = max(soft, peak - threshold) / max(peak, 1e-5);
-  outputCol = max(outputCol * contrib, vec3(0.0)) * 0.045;
+  outputCol = clamp(max(outputCol * contrib, vec3(0.0)) * 0.045, vec3(0.0), vec3(16.0));
 
-  fragmentColor = vec3(outputCol);
+  fragmentColor = outputCol;
 }

@@ -31,16 +31,20 @@ vec2 resolution;
 
 void main()
 {
-  base = texture(baseTex, texCoord);
-  vec4 baseXpY0 = texture(baseTex, texCoordXpY0);
-  vec4 baseX0Yp = texture(baseTex, texCoordX0Yp);
+  vec2 uvC = wrapSimUv(texCoord);
+  vec2 uvR = wrapSimUv(texCoordXpY0);
+  vec2 uvU = wrapSimUv(texCoordX0Yp);
 
-  wall = texture(wallTex, texCoord);
-  ivec4 wallX0Yp = texture(wallTex, texCoordX0Yp);
-  ivec4 wallXpY0 = texture(wallTex, texCoordXpY0);
+  base = sanitizeVec4(texture(baseTex, uvC), vec4(0.0, 0.0, 0.0, 288.0));
+  vec4 baseXpY0 = sanitizeVec4(texture(baseTex, uvR), base);
+  vec4 baseX0Yp = sanitizeVec4(texture(baseTex, uvU), base);
+
+  wall = texture(wallTex, uvC);
+  ivec4 wallX0Yp = texture(wallTex, uvU);
+  ivec4 wallXpY0 = texture(wallTex, uvR);
 
 
-  // set boundaries: no flow in or out of wall cells
+  // set boundaries: no flow in or out of terrain wall cells (horizontal domain edges wrap seamlessly)
   if (wall[DISTANCE] == 0) // is wall
   {
     base[VX] = 0.0;        // velocities in wall are 0
@@ -55,13 +59,15 @@ void main()
       base[VX] *= 1. - dragMultiplier * 0.0002;        // linear drag
     }
 
-    base[VY] += base[PRESSURE] - baseX0Yp[PRESSURE];
-    base[VY] *= 1. - dragMultiplier * 0.0002;
-    // quadratic drag
-    // base[VX] -= base[VX] * base[VX] * base[VX] * base[VX] * base[VX] *
-    // dragMultiplier; base[VY] -= base[VY] * base[VY] * base[VY] * base[VY] *
-    // base[VY] * dragMultiplier;
+    if (wallX0Yp[DISTANCE] == 0) {
+      base[VY] = 0.0;
+    } else {
+      base[VY] += base[PRESSURE] - baseX0Yp[PRESSURE];
+      base[VY] *= 1. - dragMultiplier * 0.0002;
+    }
 
     base[VX] += wind * 0.000001;
+    base.xy = clamp(sanitizeVec2(base.xy, vec2(0.0)), vec2(-MAX_VEL), vec2(MAX_VEL));
+    base[PRESSURE] = clamp(sanitizeFloat(base[PRESSURE], 0.0), -MAX_PRESSURE, MAX_PRESSURE);
   }
 }

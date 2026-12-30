@@ -21,7 +21,7 @@ out vec4 fragmentColor;
 
 void main()
 {
-  if (mass_out[WATER] < 0.0 || v_visFade < 0.01)
+  if (!(mass_out[WATER] >= 0.0) || !(v_visFade >= 0.01) || isnan(v_light) || isinf(v_light))
     discard;
 
   vec2 uv = gl_PointCoord * 2.0 - 1.0; // (+y is downward toward ground)

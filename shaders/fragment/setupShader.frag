@@ -1,5 +1,7 @@
 #version 300 es
 precision highp float;
+precision highp sampler2D;
+precision highp isampler2D;
 
 uniform vec2 resolution;
 uniform vec2 texelSize;
@@ -27,11 +29,13 @@ layout(location = 3) out vec4 precipPhase;
 
 float rand(float n) { return fract(sin(n) * 43758.5453123); }
 
-float noise(float p)
+float noisePeriodic(float u, float period, float phaseOffset)
 {
-  float fl = floor(p);
+  float p = fract(u) * period;
+  float fl0 = floor(p);
+  float fl1 = mod(fl0 + 1.0, period);
   float fc = fract(p);
-  return mix(rand(fl), rand(fl + 1.), fc) - 0.5;
+  return mix(rand(fl0 + phaseOffset), rand(fl1 + phaseOffset), fc) - 0.5;
 }
 
 void main()
@@ -40,7 +44,7 @@ void main()
   water = vec4(0.0);
   precipPhase = vec4(0.0);
 
-  // WALL SETUP
+  // WALL SETUP (strictly periodic across u = 0 / 1 for seamless horizontal world wrapping)
 
   float height = 0.0;
   float height_m = 0.0;
@@ -53,11 +57,10 @@ void main()
 
     height = 0.005;
 
-  } else { // generate hills / mountains
-    float var = fragCoord.x * 0.001;
-
-    for (float i = 2.0; i < 1000.0; i *= 1.5) { // add multiple frequencies of noise together
-      height += noise(var * i + rand(seed + i) * 10.) * 0.5 / i;
+  } else { // generate periodic hills / mountains with zero cliff seam at u = 0 / 1
+    for (float i = 2.0; i < 1000.0; i *= 1.5) { // add multiple frequencies of periodic noise together
+      float freq = max(1.0, floor(resolution.x * 0.001 * i + 0.5));
+      height += noisePeriodic(texCoord.x, freq, rand(seed + i) * 100.0) * 0.5 / i;
     }
 
     height *= heightMult;
@@ -76,7 +79,8 @@ void main()
       water[TOTAL] = 1001.0;                                                                                  // land wall sentinel (fixes uninitialized terrain stripes in SETUP_MODE)
       water[SOIL_MOISTURE] = 25.0;                                                                            // soil moisture in mm
 
-      wall[VEGETATION] = int(clamp(110.0 - fragCoord.y * 2. + noise(fragCoord.x * 0.01 + rand(seed) * 10.) * 150., 0.0, 127.0)); // clamped vegetation
+      float vegFreq = max(1.0, floor(resolution.x * 0.01 + 0.5));
+      wall[VEGETATION] = int(clamp(110.0 - fragCoord.y * 2. + noisePeriodic(texCoord.x, vegFreq, rand(seed) * 100.0) * 150., 0.0, 127.0)); // clamped periodic vegetation
 
       water[SNOW] = max(map_rangeC(height_m, 2000.0, 5000.0, 0.0, 100.0), 0.);                                // set snow
       float initAirT = potentialToRealT(getInitialT(int(texCoord.y * (1.0 / texelSize.y))));

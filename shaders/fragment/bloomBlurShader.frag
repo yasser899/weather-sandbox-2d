@@ -1,6 +1,6 @@
 #version 300 es
-precision mediump float;
-precision mediump sampler2D;
+precision highp float;
+precision highp sampler2D;
 
 // in vec2 texCoord;     // this
 in vec2 texCoordXmY0; // left
@@ -12,12 +12,21 @@ out vec4 fragmentColor;
 
 uniform sampler2D bloomTexture;
 
+vec4 safeSample(vec2 uv)
+{
+  vec4 c = texture(bloomTexture, uv);
+  if (any(isnan(c)) || any(isinf(c))) {
+    return vec4(0.0);
+  }
+  return clamp(c, vec4(0.0), vec4(32.0));
+}
+
 void main()
 {
   vec4 sum = vec4(0.0);
-  sum += texture(bloomTexture, texCoordXmY0);
-  sum += texture(bloomTexture, texCoordX0Ym);
-  sum += texture(bloomTexture, texCoordXpY0);
-  sum += texture(bloomTexture, texCoordX0Yp);
-  fragmentColor = sum * 0.25;
+  sum += safeSample(texCoordXmY0);
+  sum += safeSample(texCoordX0Ym);
+  sum += safeSample(texCoordXpY0);
+  sum += safeSample(texCoordX0Yp);
+  fragmentColor = clamp(sum * 0.25, vec4(0.0), vec4(32.0));
 }

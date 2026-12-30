@@ -18,23 +18,29 @@ layout(location=0) out vec2 vortForce;
 
 void main()
 {
-    // calculate vorticity
-    float curl = texture(curlTex, texCoord)[0];
-    float curlXmY0 = texture(curlTex, texCoordXmY0)[0];
-    float curlX0Ym = texture(curlTex, texCoordX0Ym)[0];
-    float curlXpY0 = texture(curlTex, texCoordXpY0)[0]; 
-    float curlX0Yp = texture(curlTex, texCoordX0Yp)[0];
+  vec2 uvC = vec2(fract(texCoord.x), clamp(texCoord.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
+  vec2 uvL = vec2(fract(texCoordXmY0.x), uvC.y);
+  vec2 uvR = vec2(fract(texCoordXpY0.x), uvC.y);
+  vec2 uvD = vec2(uvC.x, clamp(texCoordX0Ym.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
+  vec2 uvU = vec2(uvC.x, clamp(texCoordX0Yp.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
 
-    vec2 force = vec2(abs(curlX0Ym) - abs(curlX0Yp), abs(curlXpY0) - abs(curlXmY0));
-    float magnitude = length(force) + 0.0001;
+  // calculate vorticity
+  float curl = texture(curlTex, uvC)[0];
+  float curlXmY0 = texture(curlTex, uvL)[0];
+  float curlX0Ym = texture(curlTex, uvD)[0];
+  float curlXpY0 = texture(curlTex, uvR)[0];
+  float curlX0Yp = texture(curlTex, uvU)[0];
 
-  //  if(magnitude != 0.0){ // prevent divide by 0
-      force /= magnitude; // normalize vector
-     //force *= 0.1;
-      force *= curl;
-  //  }
+  vec2 force = vec2(abs(curlX0Ym) - abs(curlX0Yp), abs(curlXpY0) - abs(curlXmY0));
+  float magnitude = length(force) + 0.0001;
 
-    vortForce = force;
+  force /= magnitude; // normalize vector
+  force *= curl;
+
+  if (any(isnan(force)) || any(isinf(force))) {
+    force = vec2(0.0);
+  }
+  vortForce = clamp(force, vec2(-2.0), vec2(2.0));
 }
 
 

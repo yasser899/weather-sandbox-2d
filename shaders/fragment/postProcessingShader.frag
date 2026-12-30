@@ -25,12 +25,20 @@ out vec4 fragmentColor;
 void main()
 {
   vec3 outputCol = texture(hdrTex, texCoord).rgb;
+  if (any(isnan(outputCol)) || any(isinf(outputCol))) {
+    outputCol = vec3(0.0);
+  }
+  outputCol = clamp(outputCol, vec3(0.0), vec3(64.0));
 
   vec3 bloom = texture(bloomTex, texCoord).rgb;
+  if (any(isnan(bloom)) || any(isinf(bloom))) {
+    bloom = vec3(0.0);
+  }
+  bloom = clamp(bloom, vec3(0.0), vec3(16.0));
 
   outputCol += bloom * 0.55; // apply bloom
 
-  outputCol *= exposure;
+  outputCol *= max(exposure, 0.0);
 
   // C1-smooth highlight shoulder: preserves midtones/sky vibrancy while rolling off HDR highlights cleanly
   const float knee = 0.72;
@@ -38,7 +46,7 @@ void main()
   vec3 over = max(outputCol - vec3(knee), vec3(0.0));
   outputCol = min(outputCol, vec3(knee)) + (headroom * over) / (vec3(headroom) + over);
 
-  outputCol = pow(max(outputCol, vec3(0.0)), ONE_OVER_GAMMA); // gamma correction
+  outputCol = pow(clamp(outputCol, vec3(0.0), vec3(1.0)), ONE_OVER_GAMMA); // gamma correction
 
 
   /*

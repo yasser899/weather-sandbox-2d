@@ -1,5 +1,6 @@
 #version 300 es
 precision highp float;
+precision highp sampler2D;
 precision highp isampler2D;
 
 in vec2 texCoord;
@@ -26,8 +27,9 @@ out vec4 fragmentColor;
 
 void main()
 {
-  vec4 light = texture(lightTex, texCoord);
-  ivec2 wall = texture(wallTex, texCoord).xy;
+  vec2 uvC = wrapSimUv(texCoord);
+  vec4 light = texture(lightTex, uvC);
+  ivec2 wall = texture(wallTex, uvC).xy;
 
   float IRtemp = KtoC(IR_temp(light[upOrDown + 2])); // index 2 or 3
 

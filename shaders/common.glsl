@@ -1,14 +1,26 @@
+precision highp float;
 precision highp int;
+precision highp sampler2D;
 precision highp isampler2D;
 
 #define PI 3.1415926535897932384626433832795
 #define rad2deg 57.2958
 #define deg2rad 0.0174533
 
+#define MAX_VEL 0.45
+#define MAX_PRESSURE 1.5
+#define MIN_AIR_REAL_T 165.0
+#define MAX_AIR_REAL_T 360.0
+#define MAX_BRUSH_CLOUD 4.5
+#define MAX_BRUSH_TOTAL 60.0
+#define MAX_CLOUD_WATER 12.0
+#define MAX_TOTAL_WATER 80.0
+#define MAX_PRECIP_FIELD 20.0
+#define MAX_SMOKE_VAL 15.0
 
 #define lightHeatingConst 0.000002   // how much a unit of IR or sunlight (W/m2) changes the temperature per iteration
 
-#define standardSunBrightness 1250.; // W/m2
+#define standardSunBrightness 1250.0 // W/m2
 
 #define maxWaterTemp 40.0
 
@@ -189,26 +201,62 @@ float dT_saturated(float dTdry,
 #define wf_pow 17.0      // 17.0						10
 // https://www.geogebra.org/calculator/jc9hkfq4
 
+float sanitizeFloat(float v, float fallback)
+{
+  return (isnan(v) || isinf(v)) ? fallback : v;
+}
+
+vec2 sanitizeVec2(vec2 v, vec2 fallback)
+{
+  return vec2(sanitizeFloat(v.x, fallback.x), sanitizeFloat(v.y, fallback.y));
+}
+
+vec4 sanitizeVec4(vec4 v, vec4 fallback)
+{
+  return vec4(
+    sanitizeFloat(v.x, fallback.x),
+    sanitizeFloat(v.y, fallback.y),
+    sanitizeFloat(v.z, fallback.z),
+    sanitizeFloat(v.w, fallback.w)
+  );
+}
+
+vec2 wrapSimUv(vec2 uv)
+{
+  return vec2(fract(uv.x), clamp(uv.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
+}
+
+int wrapIx(int ix, int w)
+{
+  return ((ix % w) + w) % w;
+}
+
 float maxWater(float T)
 {
-  return pow((T / wf_devider), wf_pow); // T in Kelvin, w in grams per m^3
+  float safeT = clamp(sanitizeFloat(T, 273.15), 150.0, 355.0); // prevents negative pow() NaN & FP16/FP32 overflow
+  return pow(safeT / wf_devider, wf_pow); // T in Kelvin, w in grams per m^3
 }
 
 float dewpoint(float W)
 {
-  if (W < 0.00001)
+  float safeW = clamp(sanitizeFloat(W, 0.0), 0.0, 500.0);
+  if (safeW < 0.00001)
     return 0.0;
   else
-    return wf_devider * pow(W, 1.0 / wf_pow);
+    return wf_devider * pow(safeW, 1.0 / wf_pow);
 }
 
-float relativeHumd(float T, float W) { return (W / maxWater(T)); }
+float relativeHumd(float T, float W)
+{
+  return clamp(max(sanitizeFloat(W, 0.0), 0.0) / max(maxWater(T), 1e-6), 0.0, 20.0);
+}
 
 // Stull (2011) wet-bulb temperature in Kelvin (accounts for evaporative cooling in subsaturated air)
 float wetBulbTempK(float T_K, float W)
 {
-  float T = KtoC(T_K);
-  float RH = clamp(relativeHumd(T_K, W) * 100.0, 5.0, 100.0);
+  float safeTK = clamp(sanitizeFloat(T_K, 273.15), 150.0, 355.0);
+  float T = KtoC(safeTK);
+  float RH = clamp(relativeHumd(safeTK, W) * 100.0, 5.0, 100.0);
   float TwStull = T * atan(0.151977 * sqrt(RH + 8.313659))
                 + atan(T + RH)
                 - atan(RH - 1.676331)
@@ -229,13 +277,15 @@ vec4 bilerp(sampler2D tex, vec2 pos)
   vec2 ipos = vec2(floor(st));
   vec2 fpos = fract(st);
 
-  ipos /= resolution;
-  ipos += texelSize * 0.5;
+  vec2 uvA = wrapSimUv((ipos + vec2(0.5, 0.5)) * texelSize);
+  vec2 uvB = wrapSimUv((ipos + vec2(1.5, 0.5)) * texelSize);
+  vec2 uvC = wrapSimUv((ipos + vec2(0.5, 1.5)) * texelSize);
+  vec2 uvD = wrapSimUv((ipos + vec2(1.5, 1.5)) * texelSize);
 
-  vec4 a = texture(tex, ipos);
-  vec4 b = texture(tex, ipos + vec2(texelSize.x, 0));
-  vec4 c = texture(tex, ipos + vec2(0, texelSize.y));
-  vec4 d = texture(tex, ipos + vec2(texelSize.x, texelSize.y));
+  vec4 a = texture(tex, uvA);
+  vec4 b = texture(tex, uvB);
+  vec4 c = texture(tex, uvC);
+  vec4 d = texture(tex, uvD);
 
   float mixAB = fpos.x;
   float mixCD = fpos.x;
@@ -252,15 +302,24 @@ vec4 bilerpWall(sampler2D tex, isampler2D wallTex,
   vec2 ipos = vec2(floor(st));
   vec2 fpos = fract(st);
 
-  vec4 a = texture(tex, (ipos + vec2(0.5, 0.5)) / resolution);
-  vec4 b = texture(tex, (ipos + vec2(1.5, 0.5)) / resolution);
-  vec4 c = texture(tex, (ipos + vec2(0.5, 1.5)) / resolution);
-  vec4 d = texture(tex, (ipos + vec2(1.5, 1.5)) / resolution);
+  vec2 uvA = wrapSimUv((ipos + vec2(0.5, 0.5)) * texelSize);
+  vec2 uvB = wrapSimUv((ipos + vec2(1.5, 0.5)) * texelSize);
+  vec2 uvC = wrapSimUv((ipos + vec2(0.5, 1.5)) * texelSize);
+  vec2 uvD = wrapSimUv((ipos + vec2(1.5, 1.5)) * texelSize);
 
-  ivec4 wa = texture(wallTex, (ipos + vec2(0.5, 0.5)) / resolution);
-  ivec4 wb = texture(wallTex, (ipos + vec2(1.5, 0.5)) / resolution);
-  ivec4 wc = texture(wallTex, (ipos + vec2(0.5, 1.5)) / resolution);
-  ivec4 wd = texture(wallTex, (ipos + vec2(1.5, 1.5)) / resolution);
+  vec4 a = texture(tex, uvA);
+  vec4 b = texture(tex, uvB);
+  vec4 c = texture(tex, uvC);
+  vec4 d = texture(tex, uvD);
+
+  ivec4 wa = texture(wallTex, uvA);
+  ivec4 wb = texture(wallTex, uvB);
+  ivec4 wc = texture(wallTex, uvC);
+  ivec4 wd = texture(wallTex, uvD);
+
+  if (wa[DISTANCE] == 0 && wb[DISTANCE] == 0 && wc[DISTANCE] == 0 && wd[DISTANCE] == 0) {
+    return texture(tex, wrapSimUv(texCoord)); // never leak wall sentinels (1000K / SNOW->SMOKE) into air
+  }
 
   float mixAB = fpos.x;
   float mixCD = fpos.x;
@@ -288,17 +347,19 @@ vec4 bilerpWall(sampler2D tex, isampler2D wallTex,
 
 float IR_emitted(float T)
 {
-  return pow(T * 0.01, 4.) * IR_constant; // Stefan–Boltzmann law
+  float safeT = clamp(sanitizeFloat(T, 273.15), 150.0, 450.0);
+  return pow(safeT * 0.01, 4.) * IR_constant; // Stefan–Boltzmann law
 }
 
 float IR_temp(float IR) // inversed Stefan–Boltzmann law
 {
-  return pow(IR / IR_constant, 1. / 4.) * 100.0;
+  return pow(max(sanitizeFloat(IR, 0.0), 0.0) / IR_constant, 1. / 4.) * 100.0;
 }
 
-float absHorizontalDist(float a, float b) // for wrapping horizontal position around simulation border
+float absHorizontalDist(float a, float b) // shortest wrapped horizontal distance across u=0/1
 {
-  return min(min(abs(a - b), abs(1.0 + a - b)), 1.0 - a + b);
+  float d = abs(fract(a) - fract(b));
+  return min(d, 1.0 - d);
 }
 /*
 float realMod(float a, float b)

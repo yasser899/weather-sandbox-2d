@@ -17,8 +17,9 @@ void drawCursor(vec4 cursor, vec3 view)            // OFF: cursor.w < 1       No
     if (cursor.w >= 2.) {                          // whole width brush
       distFromMouseF = abs(cursor.y - texCoord.y); // whole width bar
     } else {
-      vec2 vecFromMouse = cursor.xy - texCoord;
-      vecFromMouse.x *= texelSize.y / texelSize.x; // aspect ratio correction to make it a circle
+      float rawDx = abs(fract(cursor.x) - fract(texCoord.x));
+      float wrapDx = min(rawDx, 1.0 - rawDx);
+      vec2 vecFromMouse = vec2(wrapDx * (texelSize.y / texelSize.x), cursor.y - texCoord.y);
       distFromMouseF = length(vecFromMouse);
     }
 
@@ -123,10 +124,10 @@ vec4 bilerpWallVis(sampler2D tex, isampler2D wallTex, vec2 pos)
   vec2 ipos = vec2(floor(st));
   vec2 fpos = fract(st);
 
-  vec2 uvA = (ipos + vec2(0.5, 0.5)) * texelSize;
-  vec2 uvB = uvA + vec2(texelSize.x, 0.0);
-  vec2 uvC = uvA + vec2(0.0, texelSize.y);
-  vec2 uvD = uvA + texelSize;
+  vec2 uvA = vec2(fract((ipos.x + 0.5) * texelSize.x), clamp((ipos.y + 0.5) * texelSize.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
+  vec2 uvB = vec2(fract((ipos.x + 1.5) * texelSize.x), uvA.y);
+  vec2 uvC = vec2(uvA.x, clamp((ipos.y + 1.5) * texelSize.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
+  vec2 uvD = vec2(uvB.x, uvC.y);
 
   vec4 a = texture(tex, uvA);
   vec4 b = texture(tex, uvB);
@@ -202,10 +203,10 @@ void bilerpWallVisBoth(sampler2D tex1, sampler2D tex2, isampler2D wallTex, vec2 
   vec2 ipos = floor(st);
   vec2 fpos = fract(st);
 
-  vec2 uvA = (ipos + vec2(0.5, 0.5)) * texelSize;
-  vec2 uvB = uvA + vec2(texelSize.x, 0.0);
-  vec2 uvC = uvA + vec2(0.0, texelSize.y);
-  vec2 uvD = uvA + texelSize;
+  vec2 uvA = vec2(fract((ipos.x + 0.5) * texelSize.x), clamp((ipos.y + 0.5) * texelSize.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
+  vec2 uvB = vec2(fract((ipos.x + 1.5) * texelSize.x), uvA.y);
+  vec2 uvC = vec2(uvA.x, clamp((ipos.y + 1.5) * texelSize.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
+  vec2 uvD = vec2(uvB.x, uvC.y);
 
   ivec4 wa = texture(wallTex, uvA);
   ivec4 wb = texture(wallTex, uvB);
