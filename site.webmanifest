@@ -1,0 +1,23 @@
+{
+  "name": "WCS2D — Weather Command Simulator 2D",
+  "short_name": "WCS2D",
+  "description": "Interactive 2D WebGL2 fluid and atmospheric weather simulation with real-time clouds, storms, rain, snow, hail, lightning, and thermal views.",
+  "start_url": "/weather-sandbox-2d/",
+  "scope": "/weather-sandbox-2d/",
+  "display": "standalone",
+  "background_color": "#060b14",
+  "theme_color": "#0a1322",
+  "icons": [
+    {
+      "src": "assets/wcs2d-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "favicon.ico",
+      "sizes": "48x48",
+      "type": "image/x-icon"
+    }
+  ]
+}

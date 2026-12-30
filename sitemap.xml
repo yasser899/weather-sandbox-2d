@@ -1,10 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://yasser899.github.io/weather-sandbox-2d/</loc>
     <lastmod>2026-12-30</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://yasser899.github.io/weather-sandbox-2d/assets/screenshots/01_clouds_terrain.jpg</image:loc>
+      <image:title>WCS2D — Convective Clouds and Surrounding Terrain</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://yasser899.github.io/weather-sandbox-2d/assets/screenshots/02_thermal_view.jpg</image:loc>
+      <image:title>WCS2D — Thermal View Atmospheric Temperature</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://yasser899.github.io/weather-sandbox-2d/assets/screenshots/03_mountain_weather.jpg</image:loc>
+      <image:title>WCS2D — Clouds Over Mountainous Terrain</image:title>
+    </image:image>
+    <image:image>
+      <image:loc>https://yasser899.github.io/weather-sandbox-2d/assets/screenshots/04_volcano_storm.jpg</image:loc>
+      <image:title>WCS2D — Volcanic Storm Cell</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://yasser899.github.io/weather-sandbox-2d/play.html</loc>
