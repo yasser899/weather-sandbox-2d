@@ -1,1951 +1,739 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="theme-color" content="#0a1628" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <title>2D Weather Sandbox</title>
-    <script type="text/javascript" src="libraries/dat.gui.min.js"></script>
-    <script type="text/javascript" src="libraries/pako.min.js"></script>
-    <script type="text/javascript" src="libraries/chart.js"></script>
-    <script type="text/javascript" src="libraries/chartjs-adapter-date-fns.js"></script>
-    <script type="text/javascript" src="app.js?v=physupg20"></script>
-    <link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
-    <style>
-        :root {
-            --text-color: #ffffff;
-            --accent-color: #4a90e2;
-            --hover-color: #007bff;
-            --border-radius: 12px;
-            --transition-speed: 0.3s;
-            --shadow: 0 4px 6px rgba(15, 5, 5, 0.1);
-            --soft-gradient: linear-gradient(135deg, rgba(74, 144, 226, 0.1), rgba(0, 123, 255, 0.1));
-        }
-
-        * {
-            box-sizing: border-box;
-            -webkit-tap-highlight-color: transparent;
-        }
-
-        html, body {
-            margin: 0;
-            padding: 0;
-            width: 100%;
-            min-height: 100%;
-            overscroll-behavior: none;
-        }
-
-        body {
-            font-family: 'Arial', sans-serif;
-            background: url('resources/img/background.png') bottom left no-repeat;
-            background-size: cover;
-            background-attachment: fixed;
-            color: var(--text-color);
-            line-height: 1.6;
-            overflow-x: hidden;
-        }
-
-
-        .main-nav {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 0.5rem;
-            padding: max(0.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) 0.5rem max(1rem, env(safe-area-inset-left));
-            background: rgba(0, 0, 0, 0.35);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            z-index: 10;
-            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
-        }
-
-        .nav-title h1 {
-            margin: 0;
-            font-size: clamp(1.2rem, 4.5vw, 2.0rem);
-            color: var(--text-color);
-            font-weight: 600;
-            letter-spacing: 0.5px;
-        }
-
-        .nav-icons {
-            display: flex;
-            gap: 0.9rem;
-            align-items: center;
-        }
-
-        .nav-icons img {
-            height: clamp(28px, 6vw, 44px);
-            width: auto;
-            transition: all 0.3s ease;
-            opacity: 0.9;
-        }
-
-        .nav-icons a:hover img {
-            transform: scale(1.1);
-            opacity: 1;
-        }
-
-        .resolution-warning {
-            margin-top: 1.5rem;
-            max-width: 1200px;
-            padding: 0.9rem 1.2rem;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: var(--border-radius);
-        }
-
-        .resolution-warning p {
-            margin: 0;
-            font-size: 1rem;
-            color: rgba(255, 255, 255, 0.9);
-            line-height: 1.5;
-        }
-
-        #IntroScreen {
-            padding: calc(70px + env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
-            max-width: 1200px;
-            margin: 0 auto;
-            border-radius: var(--border-radius);
-            animation: fadeIn 1s ease-in-out;
-        }
-
-        .sounding-container {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 20px;
-            align-items: flex-start;
-            width: 100%;
-            margin-bottom: 16px;
-        }
-
-        .sounding-controls {
-            flex: 1 1 280px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .sounding-controls select,
-        .sounding-controls input[type="date"] {
-            min-height: 40px;
-            padding: 6px 10px;
-            border-radius: 8px;
-            border: 1px solid rgba(255, 255, 255, 0.3);
-            background: rgba(15, 25, 45, 0.85);
-            color: #fff;
-            font-size: 0.95rem;
-            max-width: 100%;
-        }
-
-        #soundingPreview {
-            max-width: 100%;
-            max-height: 420px;
-            height: auto;
-            border-radius: 8px;
-            object-fit: contain;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 16px 0;
-        }
-
-        table td {
-            padding: 10px 8px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-        }
-
-        @media (max-width: 700px) {
-            #startBtn table, #startBtn tbody, #startBtn tr, #startBtn td {
-                display: block;
-                width: 100% !important;
-            }
-            #startBtn tr {
-                padding: 8px 0;
-                border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-            }
-            #startBtn td {
-                border-bottom: none;
-                padding: 4px 0;
-            }
-        }
-
-        input[type="range"] {
-            width: 100%;
-            max-width: 800px;
-            margin: 10px 0;
-            height: 28px;
-        }
-
-        input[type="button"] {
-            background: #007bff;
-            border: none;
-            padding: 14px 24px;
-            min-height: 46px;
-            color: var(--text-color);
-            border-radius: var(--border-radius);
-            cursor: pointer;
-            font-size: 1rem;
-            font-weight: 600;
-            transition: transform var(--transition-speed) ease, box-shadow var(--transition-speed) ease;
-            box-shadow: var(--shadow);
-        }
-
-        input[type="button"]:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 6px 12px rgba(0, 0, 0, 0.2);
-            background-color: #004a9a;
-            transition: var(--transition-speed);
-        }
-
-        #help {
-            margin: 20px 0;
-            padding: 16px;
-            background: var(--soft-gradient);
-            border-radius: var(--border-radius);
-            box-shadow: var(--shadow);
-            animation: fadeIn 1s ease-in-out;
-        }
-
-        .tips,
-        .controls,
-        .example-files {
-            margin: 20px 0;
-            padding: 15px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: var(--border-radius);
-            box-shadow: var(--shadow);
-        }
-
-        .support {
-            margin: 20px 0;
-            padding: 15px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: var(--border-radius);
-            box-shadow: var(--shadow);
-            text-align: center;
-        }
-
-        #mainCanvas {
-            position: fixed;
-            top: 0;
-            left: 0;
-            z-index: 0;
-            display: none;
-            touch-action: none;
-            user-select: none;
-            -webkit-user-select: none;
-        }
-
-        #graphCanvas {
-            position: fixed;
-            z-index: 2;
-            display: none;
-            touch-action: none;
-            pointer-events: none;
-        }
-
-        /* Setup Mode Floating Banner */
-        #setupBanner {
-            display: none;
-            position: fixed;
-            bottom: calc(16px + env(safe-area-inset-bottom));
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 30;
-            background: rgba(10, 20, 38, 0.85);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 16px;
-            padding: 10px 16px;
-            align-items: center;
-            gap: 12px;
-            max-width: calc(100vw - 24px);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-        }
-
-        #setupBanner span {
-            font-size: 0.9rem;
-            color: #e2e8f0;
-        }
-
-        #setupStartBtn {
-            background: #22c55e;
-            color: #fff;
-            border: none;
-            border-radius: 10px;
-            padding: 10px 18px;
-            font-size: 0.95rem;
-            font-weight: 700;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-
-        /* Mobile / Touch Floating Dock & Slide-up Drawers */
-        #mobileHudToggle {
-            display: none;
-            position: fixed;
-            bottom: calc(12px + env(safe-area-inset-bottom));
-            left: max(12px, env(safe-area-inset-left));
-            z-index: 35;
-            background: rgba(12, 22, 42, 0.88);
-            color: #f8fafc;
-            border: 1px solid rgba(148, 163, 184, 0.3);
-            border-radius: 999px;
-            padding: 9px 16px;
-            font-size: 0.84rem;
-            font-weight: 600;
-            letter-spacing: 0.2px;
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
-            cursor: pointer;
-        }
-
-        #mobileHud {
-            display: none;
-            position: fixed;
-            bottom: calc(10px + env(safe-area-inset-bottom));
-            left: 50%;
-            transform: translateX(-50%);
-            width: min(calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)), 560px);
-            z-index: 34;
-            background: rgba(12, 22, 42, 0.88);
-            backdrop-filter: blur(14px);
-            -webkit-backdrop-filter: blur(14px);
-            border: 1px solid rgba(148, 163, 184, 0.24);
-            border-radius: 16px;
-            padding: 6px;
-            gap: 6px;
-            align-items: center;
-            justify-content: space-between;
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
-            user-select: none;
-            -webkit-user-select: none;
-        }
-
-        .dock-btn {
-            flex: 1 1 0;
-            min-width: 0;
-            height: 40px;
-            padding: 0 8px;
-            border-radius: 11px;
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            background: rgba(30, 46, 74, 0.78);
-            color: #f1f5f9;
-            font-size: 0.8rem;
-            font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 5px;
-            cursor: pointer;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            transition: background 0.16s ease, border-color 0.16s ease, transform 0.1s ease;
-        }
-
-        .dock-btn.icon-only {
-            flex: 0 0 40px;
-            padding: 0;
-            font-size: 0.95rem;
-        }
-
-        .dock-btn:active {
-            transform: scale(0.96);
-        }
-
-        .dock-btn.active {
-            background: #2563eb;
-            border-color: #60a5fa;
-            color: #ffffff;
-        }
-
-        .hud-drawer {
-            display: none;
-            position: fixed;
-            bottom: calc(68px + env(safe-area-inset-bottom));
-            left: 50%;
-            transform: translateX(-50%);
-            width: min(calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)), 560px);
-            max-height: min(62vh, calc(100vh - 110px));
-            overflow-y: auto;
-            z-index: 33;
-            background: rgba(12, 22, 42, 0.94);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-            border: 1px solid rgba(148, 163, 184, 0.25);
-            border-radius: 16px;
-            padding: 12px;
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.58);
-            user-select: none;
-            -webkit-user-select: none;
-        }
-
-        .hud-drawer.open {
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .drawer-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding-bottom: 6px;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-        }
-
-        .drawer-title {
-            font-size: 0.86rem;
-            font-weight: 700;
-            letter-spacing: 0.3px;
-            color: #e2e8f0;
-        }
-
-        .drawer-close {
-            background: rgba(51, 65, 85, 0.7);
-            color: #e2e8f0;
-            border: none;
-            border-radius: 8px;
-            width: 28px;
-            height: 28px;
-            font-size: 0.9rem;
-            cursor: pointer;
-        }
-
-        .drawer-section-label {
-            font-size: 0.72rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.6px;
-            color: #94a3b8;
-            margin-top: 2px;
-        }
-
-        .hud-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
-            gap: 6px;
-        }
-
-        .hud-chip {
-            min-height: 38px;
-            padding: 6px 8px;
-            border-radius: 10px;
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            background: rgba(30, 46, 74, 0.78);
-            color: #e2e8f0;
-            font-size: 0.78rem;
-            font-weight: 600;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            gap: 4px;
-            cursor: pointer;
-            text-align: center;
-            transition: background 0.15s ease, border-color 0.15s ease;
-        }
-
-        .hud-chip.active {
-            background: #2563eb;
-            border-color: #60a5fa;
-            color: #ffffff;
-        }
-
-        .hud-chip.warn {
-            background: #dc2626;
-            border-color: #f87171;
-            color: #ffffff;
-        }
-
-        .hud-row {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .hud-btn {
-            flex: 0 0 auto;
-            min-height: 36px;
-            padding: 6px 11px;
-            border-radius: 9px;
-            border: 1px solid rgba(148, 163, 184, 0.22);
-            background: rgba(30, 46, 74, 0.85);
-            color: #fff;
-            font-size: 0.8rem;
-            font-weight: 600;
-            cursor: pointer;
-            white-space: nowrap;
-        }
-
-        .hud-btn.active {
-            background: #2563eb;
-            border-color: #60a5fa;
-        }
-
-        .hud-btn.warn {
-            background: #dc2626;
-            border-color: #f87171;
-        }
-
-        .hud-slider-wrap {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.78rem;
-            color: #cbd5e1;
-            flex: 1 1 140px;
-            min-width: 130px;
-        }
-
-        .hud-slider-wrap input[type="range"] {
-            margin: 0;
-            height: 24px;
-            flex: 1;
-        }
-
-        /* Airplane Touch Controls Overlay */
-        #airplaneTouchHud {
-            display: none;
-            position: fixed;
-            top: calc(56px + env(safe-area-inset-top));
-            left: max(10px, env(safe-area-inset-left));
-            z-index: 32;
-            background: rgba(12, 22, 42, 0.88);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid rgba(148, 163, 184, 0.24);
-            border-radius: 14px;
-            padding: 8px 10px;
-            flex-direction: column;
-            gap: 6px;
-            max-width: calc(100vw - 20px);
-        }
-
-        /* Keep dat.GUI inside safe areas and clear of top-left clock pill on narrow screens */
-        .dg.ac {
-            z-index: 40 !important;
-            top: env(safe-area-inset-top) !important;
-            right: env(safe-area-inset-right) !important;
-        }
-
-        @media (max-width: 560px) {
-            .dg.ac {
-                top: calc(54px + env(safe-area-inset-top)) !important;
-            }
-        }
-
-        @media (max-width: 640px) {
-            #IntroScreen {
-                padding-top: calc(116px + env(safe-area-inset-top));
-            }
-            .sounding-controls select {
-                max-width: 100%;
-                width: 100%;
-            }
-        }
-
-        .autopilotNumberInput {
-            background-color: #0000ff;
-            border: 3px solid #0000ff;
-            color: #ffffff;
-        }
-
-        .airbus-switch {
-            display: none
-        }
-
-        .airbus-label {
-            position: relative;
-            width: 50px;
-            height: 50px;
-            background: #222;
-            border: 2px solid #555;
-            border-radius: 10px;
-            box-shadow: inset 0 0 8px #000;
-            color: #fff;
-            font-size: 13px;
-            font-weight: bold;
-            letter-spacing: 1px;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            cursor: pointer;
-            align-items: flex-end;
-        }
-
-        .airbus-label::before {
-            content: "";
-            position: absolute;
-            top: 8px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 60%;
-            height: 10px;
-            background: #020;
-            border: 1px solid #030;
-            border-radius: 2px;
-        }
-
-        .airbus-switch:checked+.airbus-label::before {
-            background: #0f0;
-            box-shadow: 0 0 8px #0f0;
-        }
-
-        :root {
-            --size: 50px
-        }
-
-        .gauge {
-            position: absolute;
-            left: 300px;
-            height: calc(var(--size)/2);
-        }
-
-        svg {
-            display: block;
-            overflow: visible
-        }
-
-        .bg-arc {
-            stroke: #263242;
-            stroke-width: 24;
-            fill: none;
-            stroke-linecap: round
-        }
-
-        .fill-arc {
-            stroke: green;
-            stroke-width: 24;
-            fill: none;
-            stroke-linecap: round;
-            transition: stroke 0.4s linear;
-        }
-
-        .value {
-            font-size: 56px;
-            font-weight: 700;
-            fill: #ffffff;
-            text-anchor: middle
-        }
-
-        /* Simulation Clock Pill (Classic base) */
-        .sim-clock-pill {
-            position: fixed;
-            top: max(10px, env(safe-area-inset-top));
-            left: max(10px, env(safe-area-inset-left));
-            z-index: 15;
-            pointer-events: none;
-            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-            font-size: clamp(13px, 3.6vw, 22px);
-            font-weight: 600;
-            padding: 4px 12px;
-            border-radius: 999px;
-            background: rgba(12, 22, 42, 0.58);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            border: 1px solid rgba(148, 163, 184, 0.22);
-            color: #f8fafc;
-            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
-            contain: layout style;
-        }
-
-        #liquidGlassSvgDefs {
-            position: fixed;
-            top: 0;
-            left: 0;
-            width: 0;
-            height: 0;
-            overflow: hidden;
-            pointer-events: none;
-            opacity: 0;
-        }
-
-        #introGlassToggle {
-            border-radius: 999px;
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            background: rgba(20, 30, 48, 0.72);
-            color: #f8fafc;
-            font-size: 0.78rem;
-            font-weight: 600;
-            padding: 7px 13px;
-            cursor: pointer;
-            white-space: nowrap;
-            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, border-color 0.18s ease;
-        }
-
-        #introGlassToggle:active {
-            transform: scale(0.97);
-        }
-
-        /* =====================================================================
-           REAL LIQUID GLASS UI SYSTEM (Refined Architectural Optical Glass)
-           - Intro Screen: Physics-computed SVG feDisplacementMap edge refraction
-           - In-Game Sim: Real-time WebGL2 Snell refraction + subtle RGB
-             dispersion + 1/2-res Kawase frost + hairline specular rim
-           - Classic UI: Toggleable anytime via View drawer, dat.GUI, or Nav
-           ===================================================================== */
-
-        @keyframes lgDrawerReveal {
-            0% {
-                opacity: 0.35;
-                transform: translateX(-50%) translateY(8px) scale(0.988);
-            }
-            100% {
-                opacity: 1;
-                transform: translateX(-50%) translateY(0) scale(1);
-            }
-        }
-
-        @keyframes lgDockRise {
-            0% {
-                opacity: 0.5;
-                transform: translateX(-50%) translateY(6px) scale(0.99);
-            }
-            100% {
-                opacity: 1;
-                transform: translateX(-50%) translateY(0) scale(1);
-            }
-        }
-
-        @keyframes lgCardRise {
-            0% {
-                opacity: 0;
-                transform: translateY(14px) scale(0.98);
-            }
-            100% {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
-        }
-
-        @keyframes lgChipRise {
-            0% {
-                opacity: 0.6;
-                transform: translateY(4px) scale(0.975);
-            }
-            100% {
-                opacity: 1;
-                transform: translateY(0) scale(1);
-            }
-        }
-
-        @keyframes lgSheenPulse {
-            0%, 100% {
-                box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.45), 0 0 0 0 rgba(125, 211, 252, 0.0);
-            }
-            50% {
-                box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.72), 0 0 14px 1px rgba(96, 165, 250, 0.24);
-            }
-        }
-
-        body {
-            transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-
-        body.ws-fade-out {
-            opacity: 0 !important;
-            pointer-events: none !important;
-        }
-
-        body.liquid-glass {
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-            -webkit-font-smoothing: antialiased;
-        }
-
-        body.liquid-glass .sounding-container,
-        body.liquid-glass #downloadOptionsBar,
-        body.liquid-glass .controls,
-        body.liquid-glass .example-files,
-        body.liquid-glass #help,
-        body.liquid-glass .support {
-            animation: lgCardRise 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-
-        body.liquid-glass .controls { animation-delay: 0.06s; }
-        body.liquid-glass .example-files { animation-delay: 0.12s; }
-        body.liquid-glass #help { animation-delay: 0.16s; }
-        body.liquid-glass .support { animation-delay: 0.20s; }
-
-        body.liquid-glass #mobileHud {
-            animation: lgDockRise 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-
-        body.liquid-glass .hud-drawer.open .hud-chip {
-            animation: lgChipRise 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-
-        body.liquid-glass .hud-drawer.open .hud-chip:nth-child(2n) { animation-delay: 0.008s; }
-        body.liquid-glass .hud-drawer.open .hud-chip:nth-child(3n) { animation-delay: 0.014s; }
-        body.liquid-glass .hud-drawer.open .hud-chip:nth-child(4n) { animation-delay: 0.02s; }
-
-        body.liquid-glass .dock-btn.active,
-        body.liquid-glass .hud-chip.active {
-            animation: lgSheenPulse 3.2s ease-in-out infinite;
-        }
-
-        body.liquid-glass #downloadOptionsBar a {
-            transition: transform 0.20s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease, box-shadow 0.20s ease;
-        }
-
-        body.liquid-glass #downloadOptionsBar a:hover {
-            transform: translateY(-2px) scale(1.02);
-            filter: brightness(1.12);
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
-        }
-
-        body.liquid-glass #downloadOptionsBar a:active {
-            transform: scale(0.97);
-        }
-
-        /* --- Intro Screen Optical SVG Refraction Glass --- */
-        body.liquid-glass .main-nav {
-            top: max(8px, env(safe-area-inset-top));
-            left: max(8px, env(safe-area-inset-left));
-            right: max(8px, env(safe-area-inset-right));
-            padding: 0.55rem 0.95rem;
-            border-radius: 20px;
-            background: rgba(12, 18, 30, 0.34);
-            backdrop-filter: blur(20px) saturate(155%);
-            -webkit-backdrop-filter: blur(20px) saturate(155%);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            box-shadow:
-                0 8px 28px rgba(0, 0, 0, 0.28),
-                inset 0 0.5px 0 rgba(255, 255, 255, 0.36);
-        }
-
-        html.lg-svg-backdrop body.liquid-glass .main-nav {
-            backdrop-filter: url(#liquid-glass-intro) blur(4px) saturate(145%);
-        }
-
-        body.liquid-glass #introGlassToggle.active {
-            background: rgba(255, 255, 255, 0.18);
-            border-color: rgba(255, 255, 255, 0.30);
-            box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.42);
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
-        }
-
-        body.liquid-glass .sounding-container,
-        body.liquid-glass .resolution-warning,
-        body.liquid-glass #help,
-        body.liquid-glass .tips,
-        body.liquid-glass .controls,
-        body.liquid-glass .example-files,
-        body.liquid-glass .support {
-            position: relative;
-            background:
-                radial-gradient(300px circle at var(--lg-mx, 30%) var(--lg-my, 0%), rgba(255, 255, 255, 0.08), transparent 65%),
-                rgba(12, 18, 32, 0.34);
-            backdrop-filter: blur(20px) saturate(155%);
-            -webkit-backdrop-filter: blur(20px) saturate(155%);
-            border: 1px solid rgba(255, 255, 255, 0.17);
-            border-radius: 20px;
-            box-shadow:
-                0 12px 32px rgba(0, 0, 0, 0.26),
-                inset 0 0.5px 0 rgba(255, 255, 255, 0.34);
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.42);
-        }
-
-        body.liquid-glass .sounding-container {
-            padding: 16px;
-        }
-
-        html.lg-svg-backdrop body.liquid-glass .sounding-container,
-        html.lg-svg-backdrop body.liquid-glass .resolution-warning,
-        html.lg-svg-backdrop body.liquid-glass #help,
-        html.lg-svg-backdrop body.liquid-glass .controls,
-        html.lg-svg-backdrop body.liquid-glass .example-files,
-        html.lg-svg-backdrop body.liquid-glass .support {
-            backdrop-filter: url(#liquid-glass-intro) blur(4px) saturate(145%);
-        }
-
-        body.liquid-glass .sounding-controls select,
-        body.liquid-glass .sounding-controls input[type="date"] {
-            background: rgba(10, 16, 28, 0.52);
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            border-radius: 11px;
-            box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.22);
-        }
-
-        body.liquid-glass input[type="button"] {
-            background: rgba(45, 136, 255, 0.82);
-            border: 1px solid rgba(191, 224, 255, 0.48);
-            border-radius: 999px;
-            padding: 13px 26px;
-            box-shadow:
-                0 8px 22px rgba(15, 23, 42, 0.35),
-                inset 0 0.5px 0 rgba(255, 255, 255, 0.52);
-            transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
-        }
-
-        body.liquid-glass input[type="button"]:hover {
-            transform: translateY(-1px);
-            background: rgba(65, 152, 255, 0.90);
-            box-shadow:
-                0 10px 26px rgba(15, 23, 42, 0.40),
-                inset 0 0.5px 0 rgba(255, 255, 255, 0.62);
-        }
-
-        body.liquid-glass input[type="button"]:active {
-            transform: scale(0.98);
-        }
-
-        /* --- Floating Liquid Glass Loading Bar --- */
-        body.liquid-glass .lg-loading-bar {
-            width: min(calc(100vw - 32px), 420px) !important;
-            left: 50% !important;
-            transform: translate(-50%, -50%) !important;
-            height: auto !important;
-            padding: 16px 18px !important;
-            border-radius: 20px !important;
-            background: rgba(12, 18, 30, 0.58) !important;
-            backdrop-filter: blur(22px) saturate(160%);
-            -webkit-backdrop-filter: blur(22px) saturate(160%);
-            border: 1px solid rgba(255, 255, 255, 0.20) !important;
-            box-shadow:
-                0 16px 40px rgba(0, 0, 0, 0.48),
-                inset 0 0.5px 0 rgba(255, 255, 255, 0.36) !important;
-            line-height: 1.4 !important;
-        }
-
-        body.liquid-glass .lg-loading-fill {
-            height: 24px !important;
-            line-height: 24px !important;
-            border-radius: 999px !important;
-            background: rgba(56, 152, 255, 0.88) !important;
-            box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.48);
-            font-size: 0.84rem !important;
-            font-weight: 600 !important;
-            transition: width 0.14s ease-out;
-        }
-
-        body.liquid-glass .lg-loading-text {
-            background: transparent !important;
-            height: auto !important;
-            margin-top: 10px !important;
-            font-size: 0.85rem !important;
-            color: rgba(241, 245, 249, 0.88) !important;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
-        }
-
-        /* --- In-Game Surfaces: Backed by REAL WebGL2 Optical Liquid Glass --- */
-        body.liquid-glass #mobileHud,
-        body.liquid-glass .hud-drawer,
-        body.liquid-glass #mobileHudToggle,
-        body.liquid-glass #setupBanner,
-        body.liquid-glass #airplaneTouchHud,
-        body.liquid-glass .sim-clock-pill {
-            background: radial-gradient(220px circle at var(--lg-mx, 50%) var(--lg-my, 0%), rgba(255, 255, 255, 0.07), transparent 68%);
-            border: 1px solid rgba(255, 255, 255, 0.16);
-            box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.30);
-            color: #f8fafc;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.58);
-        }
-
-        body.liquid-glass.lg-webgl-active #mobileHud,
-        body.liquid-glass.lg-webgl-active .hud-drawer,
-        body.liquid-glass.lg-webgl-active #mobileHudToggle,
-        body.liquid-glass.lg-webgl-active #setupBanner,
-        body.liquid-glass.lg-webgl-active #airplaneTouchHud,
-        body.liquid-glass.lg-webgl-active .sim-clock-pill,
-        body.liquid-glass.lg-webgl-active .ws-chart-card,
-        body.liquid-glass.lg-webgl-active .dg.main {
-            backdrop-filter: none !important;
-            -webkit-backdrop-filter: none !important;
-        }
-
-        body.liquid-glass:not(.lg-webgl-active) #mobileHud,
-        body.liquid-glass:not(.lg-webgl-active) .hud-drawer,
-        body.liquid-glass:not(.lg-webgl-active) #mobileHudToggle,
-        body.liquid-glass:not(.lg-webgl-active) #setupBanner,
-        body.liquid-glass:not(.lg-webgl-active) #airplaneTouchHud,
-        body.liquid-glass:not(.lg-webgl-active) .sim-clock-pill {
-            backdrop-filter: blur(20px) saturate(165%);
-            -webkit-backdrop-filter: blur(20px) saturate(165%);
-        }
-
-        body.liquid-glass #mobileHud {
-            border-radius: 999px;
-            padding: 5px;
-            gap: 4px;
-        }
-
-        body.liquid-glass .hud-drawer {
-            border-radius: 22px;
-            padding: 13px;
-            bottom: calc(68px + env(safe-area-inset-bottom));
-        }
-
-        body.liquid-glass .hud-drawer.open {
-            animation: lgDrawerReveal 0.20s cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-
-        body.liquid-glass #setupBanner {
-            border-radius: 22px;
-            padding: 10px 16px;
-        }
-
-        body.liquid-glass #setupStartBtn {
-            background: rgba(34, 197, 94, 0.84);
-            border: 1px solid rgba(187, 247, 208, 0.50);
-            border-radius: 999px;
-            box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.45);
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
-        }
-
-        body.liquid-glass #setupStartBtn:active {
-            transform: scale(0.97);
-        }
-
-        body.liquid-glass #airplaneTouchHud {
-            border-radius: 18px;
-            padding: 10px 12px;
-        }
-
-        body.liquid-glass .sim-clock-pill {
-            padding: 5px 14px;
-            letter-spacing: 0.25px;
-        }
-
-        body.liquid-glass #mobileHudToggle {
-            padding: 9px 17px;
-            font-weight: 600;
-            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
-        }
-
-        body.liquid-glass #mobileHudToggle:active {
-            transform: scale(0.97);
-        }
-
-        /* --- Clean Architectural Dock Items (NO clunky bubble-inside-bubble borders) --- */
-        body.liquid-glass .dock-btn {
-            height: 38px;
-            border-radius: 999px;
-            border: 1px solid transparent;
-            background: transparent;
-            box-shadow: none;
-            color: rgba(255, 255, 255, 0.94);
-            font-weight: 600;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.58);
-            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, border-color 0.18s ease;
-        }
-
-        body.liquid-glass .dock-btn.icon-only {
-            flex: 0 0 34px;
-            padding: 0;
-            font-size: 0.95rem;
-        }
-
-        @media (max-width: 440px) {
-            body.liquid-glass #mobileHud {
-                padding: 4px;
-                gap: 2px;
-                max-width: calc(100vw - 12px);
-            }
-            body.liquid-glass .dock-btn {
-                padding: 0 8px;
-                font-size: 0.78rem;
-            }
-            body.liquid-glass .dock-btn.icon-only {
-                flex: 0 0 31px;
-                font-size: 0.9rem;
-            }
-        }
-
-        body.liquid-glass .dock-btn:hover {
-            background: rgba(255, 255, 255, 0.10);
-        }
-
-        body.liquid-glass .dock-btn:active {
-            transform: scale(0.96);
-            background: rgba(255, 255, 255, 0.16);
-        }
-
-        body.liquid-glass .dock-btn.active {
-            background: rgba(255, 255, 255, 0.22);
-            border-color: rgba(255, 255, 255, 0.26);
-            box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.48);
-            color: #ffffff;
-        }
-
-        body.liquid-glass .drawer-header {
-            border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-        }
-
-        body.liquid-glass .drawer-title {
-            color: #ffffff;
-            letter-spacing: 0.2px;
-        }
-
-        body.liquid-glass .drawer-section-label {
-            color: rgba(226, 232, 240, 0.72);
-            letter-spacing: 0.5px;
-        }
-
-        body.liquid-glass .drawer-close {
-            width: 28px;
-            height: 28px;
-            border-radius: 999px;
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            background: rgba(255, 255, 255, 0.10);
-            color: rgba(255, 255, 255, 0.92);
-            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease;
-        }
-
-        body.liquid-glass .drawer-close:hover {
-            background: rgba(255, 255, 255, 0.18);
-        }
-
-        body.liquid-glass .drawer-close:active {
-            transform: scale(0.94);
-        }
-
-        /* --- Refined Flat-Glass Drawer Chips & Controls --- */
-        body.liquid-glass .hud-chip,
-        body.liquid-glass .hud-btn {
-            border-radius: 12px;
-            border: 1px solid rgba(255, 255, 255, 0.12);
-            background: rgba(255, 255, 255, 0.08);
-            box-shadow: none;
-            color: rgba(255, 255, 255, 0.94);
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.56);
-            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.15s ease, border-color 0.15s ease;
-        }
-
-        body.liquid-glass .hud-chip:hover,
-        body.liquid-glass .hud-btn:hover {
-            background: rgba(255, 255, 255, 0.14);
-            border-color: rgba(255, 255, 255, 0.22);
-        }
-
-        body.liquid-glass .hud-chip:active,
-        body.liquid-glass .hud-btn:active {
-            transform: scale(0.97);
-        }
-
-        body.liquid-glass .hud-chip.active,
-        body.liquid-glass .hud-btn.active {
-            background: rgba(56, 152, 255, 0.44);
-            border-color: rgba(147, 210, 255, 0.56);
-            box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.38);
-            color: #ffffff;
-        }
-
-        body.liquid-glass .hud-chip.warn,
-        body.liquid-glass .hud-btn.warn {
-            background: rgba(239, 68, 68, 0.50);
-            border-color: rgba(252, 165, 165, 0.48);
-            box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.32);
-            color: #ffffff;
-        }
-
-        /* Clean Minimal Range Sliders */
-        body.liquid-glass .hud-slider-wrap {
-            color: rgba(241, 245, 249, 0.92);
-            font-weight: 600;
-        }
-
-        body.liquid-glass .hud-slider-wrap input[type="range"] {
-            -webkit-appearance: none;
-            appearance: none;
-            background: transparent;
-            cursor: pointer;
-        }
-
-        body.liquid-glass .hud-slider-wrap input[type="range"]::-webkit-slider-runnable-track {
-            height: 5px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.22);
-        }
-
-        body.liquid-glass .hud-slider-wrap input[type="range"]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            appearance: none;
-            width: 18px;
-            height: 18px;
-            margin-top: -6.5px;
-            border-radius: 50%;
-            background: #ffffff;
-            border: 0.5px solid rgba(255, 255, 255, 0.85);
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.36);
-            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1);
-        }
-
-        body.liquid-glass .hud-slider-wrap input[type="range"]:active::-webkit-slider-thumb {
-            transform: scale(1.1);
-        }
-
-        body.liquid-glass .hud-slider-wrap input[type="range"]::-moz-range-track {
-            height: 5px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.22);
-        }
-
-        body.liquid-glass .hud-slider-wrap input[type="range"]::-moz-range-thumb {
-            width: 18px;
-            height: 18px;
-            border-radius: 50%;
-            background: #ffffff;
-            border: none;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.36);
-        }
-
-        /* --- WeatherStation Chart & Sounding Graph in Liquid Glass --- */
-        body.liquid-glass .ws-chart-card {
-            background: rgba(8, 14, 26, 0.14) !important;
-            border: 1px solid rgba(255, 255, 255, 0.18) !important;
-            border-radius: 18px !important;
-            box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.30) !important;
-        }
-
-        body.liquid-glass #graphCanvas {
-            border-radius: 16px;
-            border: 1px solid rgba(255, 255, 255, 0.16);
-        }
-
-        body.liquid-glass .lg-instrument-panel {
-            border-radius: 16px;
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
-        }
-
-        /* --- Classic dat.GUI Architectural Liquid Glass (All Controls Preserved) --- */
-        body.liquid-glass .dg.ac {
-            top: max(10px, env(safe-area-inset-top)) !important;
-            right: max(10px, env(safe-area-inset-right)) !important;
-        }
-
-        body.liquid-glass .dg.main {
-            background: radial-gradient(240px circle at var(--lg-mx, 50%) var(--lg-my, 0%), rgba(255, 255, 255, 0.06), transparent 68%) !important;
-            border-radius: 16px !important;
-            border: 1px solid rgba(255, 255, 255, 0.17) !important;
-            box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.30) !important;
-            overflow-y: auto !important;
-            overflow-x: hidden !important;
-            max-height: calc(100vh - 96px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
-            margin-right: 0 !important;
-            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif !important;
-        }
-
-        @media (max-width: 560px) {
-            body.liquid-glass .dg.ac {
-                top: calc(54px + env(safe-area-inset-top)) !important;
-            }
-            body.liquid-glass .dg.main {
-                max-height: calc(100vh - 134px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
-            }
-        }
-
-        body.liquid-glass .dg .property-name {
-            padding-right: 8px;
-        }
-
-        body.liquid-glass .dg.main::-webkit-scrollbar {
-            width: 5px;
-            background: transparent;
-        }
-
-        body.liquid-glass .dg.main::-webkit-scrollbar-thumb {
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.24);
-        }
-
-        body.liquid-glass .dg li:not(.folder) {
-            background: transparent !important;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
-            height: 30px !important;
-            line-height: 30px !important;
-            color: rgba(248, 250, 252, 0.95) !important;
-            font-size: 12px !important;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.65) !important;
-        }
-
-        body.liquid-glass .dg .closed li:not(.title),
-        body.liquid-glass .dg .closed ul li,
-        body.liquid-glass .dg .closed ul li > * {
-            height: 0 !important;
-            border: 0 !important;
-        }
-
-        body.liquid-glass .dg li.title {
-            background-color: rgba(255, 255, 255, 0.06) !important;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.11) !important;
-            font-weight: 600 !important;
-            letter-spacing: 0.15px;
-            color: #ffffff !important;
-        }
-
-        body.liquid-glass .dg li.title:hover {
-            background-color: rgba(255, 255, 255, 0.11) !important;
-        }
-
-        body.liquid-glass .dg .cr {
-            height: 30px !important;
-        }
-
-        body.liquid-glass .dg .cr.number {
-            border-left: 2px solid rgba(56, 189, 248, 0.72) !important;
-        }
-
-        body.liquid-glass .dg .cr.boolean {
-            border-left: 2px solid rgba(192, 132, 252, 0.72) !important;
-        }
-
-        body.liquid-glass .dg .cr.function {
-            border-left: 2px solid rgba(251, 113, 133, 0.72) !important;
-        }
-
-        body.liquid-glass .dg .cr.string {
-            border-left: 2px solid rgba(74, 222, 128, 0.72) !important;
-        }
-
-        body.liquid-glass .dg .cr.function:hover,
-        body.liquid-glass .dg .cr.boolean:hover {
-            background: rgba(255, 255, 255, 0.09) !important;
-        }
-
-        body.liquid-glass .dg .c .slider {
-            background: rgba(255, 255, 255, 0.15) !important;
-            border-radius: 999px !important;
-            overflow: hidden !important;
-            height: 12px !important;
-            margin-top: 9px !important;
-        }
-
-        body.liquid-glass .dg .c .slider-fg {
-            background: rgba(96, 175, 255, 0.90) !important;
-            border-radius: 999px !important;
-        }
-
-        body.liquid-glass .dg .c input[type=text] {
-            background: rgba(12, 18, 30, 0.44) !important;
-            color: #93c5fd !important;
-            border-radius: 6px !important;
-            border: 1px solid rgba(255, 255, 255, 0.16) !important;
-            margin-top: 4px !important;
-            padding: 2px 5px !important;
-        }
-
-        body.liquid-glass .dg .c select {
-            background: rgba(12, 18, 30, 0.62) !important;
-            color: #f8fafc !important;
-            border: 1px solid rgba(255, 255, 255, 0.20) !important;
-            border-radius: 7px !important;
-            padding: 2px 4px !important;
-            margin-top: 4px !important;
-            max-width: 100%;
-        }
-
-        body.liquid-glass .dg .c input[type=checkbox] {
-            accent-color: #60a5fa;
-            margin-top: 8px !important;
-        }
-
-        body.liquid-glass .dg.main .close-button {
-            position: sticky !important;
-            bottom: 0 !important;
-            z-index: 2 !important;
-            width: 100% !important;
-            height: 30px !important;
-            line-height: 30px !important;
-            background: rgba(14, 24, 42, 0.90) !important;
-            color: rgba(255, 255, 255, 0.96) !important;
-            font-size: 12px !important;
-            font-weight: 600 !important;
-            letter-spacing: 0.2px;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6) !important;
-            border-top: 1px solid rgba(255, 255, 255, 0.16) !important;
-            opacity: 1 !important;
-        }
-
-        body.liquid-glass .dg.main .close-button:hover {
-            background: rgba(24, 38, 64, 0.95) !important;
-        }
-
-        body.liquid-glass .dg.main ul.closed + .close-button {
-            border-top: none !important;
-        }
-
-        .ws-probe-container {
-            transition: opacity 0.12s ease;
-        }
-
-        body.hud-drawer-open .ws-probe-container {
-            opacity: 0 !important;
-            pointer-events: none !important;
-        }
-    </style>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#050b13" />
+  <title>WCS2D — Weather Command Simulator 2D | Official Website</title>
+  <meta name="description" content="WCS2D (Weather Command Simulator 2D) is an interactive WebGL2 atmospheric and fluid weather simulator featuring real-time cloud physics, storms, rain, snow, hail, lightning, 17 telemetry display modes, and 21 terrain and weather tools. Play online free or download for PC and Android." />
+  <meta name="keywords" content="WCS2D, Weather Command Simulator 2D, 2D weather simulator, WebGL2 weather sandbox, atmospheric simulation, cloud physics, storm simulator, rain snow hail simulation, fluid dynamics game, play weather simulator online" />
+  <meta name="author" content="yasser899" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://yasser899.github.io/weather-sandbox-2d/" />
+
+  <!-- Open Graph / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="WCS2D — Weather Command Simulator 2D" />
+  <meta property="og:title" content="WCS2D — Weather Command Simulator 2D" />
+  <meta property="og:description" content="Real-time 2D WebGL2 atmospheric and storm command simulator. Sculpt terrain, trigger convective cells, inspect live weather telemetry, and play directly in your browser." />
+  <meta property="og:url" content="https://yasser899.github.io/weather-sandbox-2d/" />
+  <meta property="og:image" content="https://yasser899.github.io/weather-sandbox-2d/assets/screenshots/hero_volcano_hd.jpg" />
+  <meta property="og:image:alt" content="Genuine WCS2D gameplay render showing convective clouds, volumetric sun shadows, and terrain fire plume" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="WCS2D — Weather Command Simulator 2D" />
+  <meta name="twitter:description" content="Play WCS2D free online or download the desktop edition. Real-time WebGL2 fluid, cloud, storm, rain, snow, and hail simulation." />
+  <meta name="twitter:image" content="https://yasser899.github.io/weather-sandbox-2d/assets/screenshots/hero_volcano_hd.jpg" />
+
+  <!-- Icons -->
+  <link rel="icon" type="image/svg+xml" href="assets/wcs2d-mark.svg" />
+  <link rel="shortcut icon" href="favicon.ico" />
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="assets/site.css" />
+
+  <!-- Structured Data -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "VideoGame",
+    "name": "WCS2D — Weather Command Simulator 2D",
+    "alternateName": ["WCS2D", "Weather Command Simulator 2D", "Weather Sandbox 2D"],
+    "url": "https://yasser899.github.io/weather-sandbox-2d/",
+    "image": "https://yasser899.github.io/weather-sandbox-2d/assets/screenshots/hero_volcano_hd.jpg",
+    "description": "Interactive 2D WebGL2 fluid and atmospheric weather simulation with real-time cloud thermodynamics, precipitation, lightning, terrain sculpting, and scientific telemetry views.",
+    "genre": ["Simulation", "Sandbox", "Educational"],
+    "gamePlatform": ["Web Browser", "Windows", "macOS", "Linux", "Android"],
+    "operatingSystem": "Windows 10/11, macOS, Linux, Android 8.0+, WebGL2 Browsers",
+    "applicationCategory": "Game",
+    "playMode": "SinglePlayer",
+    "softwareVersion": "v20",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD",
+      "availability": "https://schema.org/InStock"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "yasser899",
+      "url": "https://github.com/yasser899"
+    }
+  }
+  </script>
 </head>
+<body>
+  <a class="sr-only" href="#main-content">Skip to main content</a>
 
-<body id="body" class="liquid-glass" onload="updateSetupSliders();">
-    <!-- Real Optical SVG Refraction Filter (used on Intro Screen before WebGL2 canvas starts) -->
-    <svg id="liquidGlassSvgDefs" aria-hidden="true" focusable="false">
-        <defs>
-            <filter id="liquid-glass-intro" x="0%" y="0%" width="100%" height="100%" color-interpolation-filters="sRGB">
-                <feImage id="lgDispMapImg" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="dispMap" />
-                <feDisplacementMap in="SourceGraphic" in2="dispMap" scale="18" xChannelSelector="R" yChannelSelector="G" result="refracted" />
-                <feGaussianBlur in="refracted" stdDeviation="1.0" result="frosted" />
-                <feColorMatrix in="frosted" type="saturate" values="1.25" />
-            </filter>
-        </defs>
-    </svg>
+  <!-- Header -->
+  <header class="site-header" role="banner">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="WCS2D Home">
+        <img class="brand-mark" src="assets/wcs2d-mark.svg" alt="" width="34" height="34" />
+        <span class="brand-text">
+          <span class="brand-name">WCS2D</span>
+          <span class="brand-sub">Weather Command Simulator 2D</span>
+        </span>
+      </a>
 
-    <nav class="main-nav">
-        <div class="nav-title">
-            <h1>2D Weather Sandbox</h1>
-        </div>
-        <div class="nav-icons">
-            <button id="introGlassToggle" class="active" type="button" title="Switch between Liquid Glass and Classic UI">✨ Liquid Glass: ON</button>
-            <a href="https://github.com/yasser899/weather-sandbox-2d" target="_blank" rel="noopener noreferrer">
-                <img src="resources/img/Github.png" alt="GitHub">
-            </a>
-            <a href="https://www.patreon.com/user?u=76043935" target="_blank" rel="noopener noreferrer">
-                <img src="resources/img/Patreon.png" alt="Patreon">
-            </a>
-            <a href="https://www.youtube.com/user/nielsdaemen/videos" target="_blank" rel="noopener noreferrer">
-                <img src="resources/img/Youtube.png" alt="YouTube">
-            </a>
-            <a href="https://discord.gg/c4Xdf92PzG" target="_blank" rel="noopener noreferrer">
-                <img src="resources/img/Discord.png" alt="Discord">
-            </a>
-        </div>
-    </nav>
+      <nav id="siteNav" class="site-nav" aria-label="Primary navigation">
+        <a class="nav-link" href="#play">Play</a>
+        <a class="nav-link" href="#about">About</a>
+        <a class="nav-link" href="#features">Features</a>
+        <a class="nav-link" href="#gallery">Gallery</a>
+        <a class="nav-link" href="#updates">Updates</a>
+        <a class="nav-link" href="#download">Download</a>
+      </nav>
 
-    <div id="IntroScreen">
+      <div class="header-actions">
+        <a class="btn btn-secondary btn-sm" href="#download">Download</a>
+        <a class="btn btn-primary btn-sm" href="#play" data-launch-sim>Play Online</a>
+        <button id="navToggle" class="nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="siteNav">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="3" y1="7" x2="21" y2="7" />
+            <line x1="3" y1="12" x2="21" y2="12" />
+            <line x1="3" y1="17" x2="21" y2="17" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
 
-        <div id="downloadOptionsBar" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:8px auto 16px;padding:12px 14px;border-radius:18px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.22);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);max-width:780px;">
-            <a href="https://yasser899.github.io/weather-sandbox-2d/" target="_blank" rel="noopener noreferrer"
-               style="display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:12px;background:linear-gradient(135deg,rgba(56,189,248,0.34),rgba(37,99,235,0.34));border:1px solid rgba(125,211,252,0.45);color:#fff;text-decoration:none;font-weight:600;font-size:13.5px;">
-                🌐 Play in Browser
-            </a>
-            <a href="https://github.com/yasser899/weather-sandbox-2d/releases/latest/download/Weather-Sandbox-2D-Android.apk" target="_blank" rel="noopener noreferrer"
-               style="display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:12px;background:linear-gradient(135deg,rgba(34,197,94,0.34),rgba(16,185,129,0.34));border:1px solid rgba(134,239,172,0.45);color:#fff;text-decoration:none;font-weight:600;font-size:13.5px;">
-                📱 Download APK
-            </a>
-            <a href="https://github.com/yasser899/weather-sandbox-2d/releases/latest/download/Weather-Sandbox-2D-PC.zip" target="_blank" rel="noopener noreferrer"
-               style="display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:12px;background:linear-gradient(135deg,rgba(168,85,247,0.34),rgba(99,102,241,0.34));border:1px solid rgba(216,180,254,0.45);color:#fff;text-decoration:none;font-weight:600;font-size:13.5px;">
-                💻 Download PC
-            </a>
-        </div>
+  <main id="main-content">
+    <!-- Hero / Homepage -->
+    <section id="top" class="hero" aria-label="Overview">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-meta-line">
+            <span>Build <strong>v20</strong></span>
+            <span class="hero-meta-sep" aria-hidden="true"></span>
+            <span>WebGL2 Atmospheric Engine</span>
+            <span class="hero-meta-sep" aria-hidden="true"></span>
+            <span>Free &amp; Open Source</span>
+          </div>
 
-        <div class="sounding-container">
-            <div class="sounding-controls">
-                <div>
-                    Preset: <select id="presetSelect" style="margin: 6px 0;"></select>
-                </div>
-                <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
-                    <select id="stationSelect"></select>
-                    <input type="date" id="datePicker" value="2025-06-15" min="2010-01-01"
-                        onchange="prepareSounding();" />
+          <h1 class="hero-title">
+            <span class="hero-acronym">WCS2D</span>
+            Weather Command Simulator 2D
+          </h1>
 
-                    <select id="hourSelector" onchange="prepareSounding();">
-                        <option value="0">00H</option>
-                        <option value="6">06H</option>
-                        <option value="12" selected>12H</option>
-                        <option value="18">18H</option>
-                    </select>
-                </div>
-                <p style="margin: 4px 0;">Select a real world sounding to use as forcing in the simulation</p>
+          <p class="hero-lead">
+            Real-time 2D fluid dynamics and atmospheric thermodynamics running directly in your browser. Sculpt terrain, inject moisture and heat, observe volumetric clouds, rain, snow, hail, and lightning, and inspect every cell across 17 meteorological display modes.
+          </p>
+
+          <div class="hero-cta-row">
+            <a class="btn btn-primary" href="#play" data-launch-sim>
+              <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20" /></svg>
+              Play Online
+            </a>
+            <a class="btn btn-secondary" href="downloads/Weather-Sandbox-2D-PC.zip" download="WCS2D-Weather-Command-Simulator-2D-PC-v20.zip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M12 3v12" />
+                <polyline points="7,10 12,15 17,10" />
+                <path d="M4 19h16" />
+              </svg>
+              Download Game
+            </a>
+            <a class="btn btn-ghost" href="#gallery">View Screenshots</a>
+          </div>
+
+          <div class="hero-specs" role="list" aria-label="Simulation specifications">
+            <div class="spec-cell" role="listitem">
+              <span class="spec-value">30</span>
+              <span class="spec-label">GLSL Shaders</span>
             </div>
-            <img id="soundingPreview"
-                alt="Sounding not available, Please select a different time.">
+            <div class="spec-cell" role="listitem">
+              <span class="spec-value">17</span>
+              <span class="spec-label">Display Modes</span>
+            </div>
+            <div class="spec-cell" role="listitem">
+              <span class="spec-value">21</span>
+              <span class="spec-label">Command Tools</span>
+            </div>
+            <div class="spec-cell" role="listitem">
+              <span class="spec-value">14</span>
+              <span class="spec-label">Scenarios</span>
+            </div>
+          </div>
         </div>
 
-        <form id="startBtn" oninput="updateSetupSliders();">
-            <div class="resolution-warning">
-                <p>Choose a resolution - Higher resolutions provide more detail but significantly impact performance
-                </p>
+        <figure class="monitor-frame" aria-label="Live gameplay capture">
+          <div class="monitor-bar">
+            <div class="monitor-bar-left">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>Capture // In-Engine Frame</span>
             </div>
+            <span>Mode: Realistic</span>
+          </div>
+          <div class="monitor-viewport">
+            <img src="assets/screenshots/hero_volcano_hd.jpg" alt="WCS2D real-time WebGL2 render showing volumetric clouds casting sun shadows over volcanic terrain and smoke" width="1600" height="900" />
+            <div class="monitor-overlay-corner corner-tl">CH-01 // DISP_REAL</div>
+            <div class="monitor-radar" aria-hidden="true"></div>
+            <div class="monitor-overlay-corner corner-br">IN-ENGINE RENDER</div>
+          </div>
+          <figcaption class="monitor-footer">
+            <span>Genuine unedited WebGL2 render from WCS2D (2560&times;1600 source)</span>
+            <a href="#play" data-launch-sim>Open Live Engine &rarr;</a>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
 
-            <table>
+    <!-- Play Online Section -->
+    <section id="play" class="section section-alt" aria-labelledby="play-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-index">01 // Live Terminal</span>
+            <h2 id="play-heading" class="section-title">Play Online</h2>
+          </div>
+          <p class="section-desc">
+            Run the full WCS2D simulation directly inside this page with zero installation. Use the fullscreen toggle for maximum workspace, or launch the standalone viewport on mobile devices.
+          </p>
+        </div>
+
+        <div id="playerShell" class="player-shell">
+          <div class="player-toolbar">
+            <div id="playerStatus" class="player-status">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="playerStatusText">Standby — Click Launch to initialize WebGL2</span>
+            </div>
+            <div class="player-controls">
+              <button id="reloadSimBtn" class="btn btn-ghost btn-sm" type="button" disabled>Reload</button>
+              <a class="btn btn-ghost btn-sm" href="play.html" target="_blank" rel="noopener">Open Tab</a>
+              <button id="fullscreenSimBtn" class="btn btn-secondary btn-sm" type="button" aria-pressed="false">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M8 3H3v5M16 3h5v5M8 21H3v-5M16 21h5v-5" />
+                </svg>
+                <span>Fullscreen</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="player-stage">
+            <iframe
+              id="playerFrame"
+              class="player-iframe"
+              title="WCS2D — Weather Command Simulator 2D"
+              allow="fullscreen; autoplay"
+              allowfullscreen
+              loading="lazy"
+            ></iframe>
+
+            <div id="playerCover" class="player-cover" style="--cover-bg: url('screenshots/hero_volcano_hd.jpg');">
+              <span class="player-cover-label">Interactive WebGL2 Session</span>
+              <h3>Initialize Weather Command Simulator 2D</h3>
+              <p>
+                Loads the live v20 simulation engine, unified GLSL shader bundle, preset scenarios, and audio directly inside your browser. Hardware-accelerated WebGL2 recommended.
+              </p>
+              <div class="player-cover-actions">
+                <button id="launchSimBtn" class="btn btn-primary" type="button">
+                  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6,4 20,12 6,20" /></svg>
+                  Launch Simulator
+                </button>
+                <a class="btn btn-secondary" href="play.html">Launch Full Page</a>
+              </div>
+            </div>
+          </div>
+
+          <div class="player-footnote">
+            <span>Controls: Pan / Paint brushes via bottom dock &middot; Scroll or pinch to zoom &middot; Press Esc to exit fullscreen</span>
+            <span>Seamless horizontal wrap &middot; Liquid Glass &amp; Classic UI</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- About Section -->
+    <section id="about" class="section" aria-labelledby="about-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-index">02 // System Brief</span>
+            <h2 id="about-heading" class="section-title">About WCS2D</h2>
+          </div>
+        </div>
+
+        <div class="about-grid">
+          <div class="about-prose">
+            <p>
+              <strong>WCS2D — Weather Command Simulator 2D</strong> is a real-time atmospheric sandbox built on WebGL2 and custom GLSL shaders. Rather than scripted weather animations, the sky operates as a coupled 2D fluid and thermodynamic field where temperature, vapor, condensation, buoyancy, wind shear, infrared radiation, pressure, and precipitation interact continuously.
+            </p>
+            <p>
+              Every cloud casts volumetric shadows across the atmosphere and terrain. When updrafts lift moist air above the condensation level, latent heat drives convective growth, forming rain, sleet, graupel, wet snow, or hail depending on vertical temperature profiles. Precipitation softens naturally beneath cloud bases, reacts to ambient lighting and fog, and accumulates realistically across ridges and valleys.
+            </p>
+            <p>
+              The world wraps seamlessly from west to east with continuous neighbor sampling across fluid, lighting, brush, and particle passes. Built for both desktop command screens and mobile touch devices, WCS2D pairs a responsive Liquid Glass interface with an optional classic parameter panel.
+            </p>
+          </div>
+
+          <aside class="telemetry-panel" aria-label="Technical specifications">
+            <div class="telemetry-panel-head">Engine Telemetry Profile</div>
+            <table class="telemetry-table">
+              <tbody>
                 <tr>
-                    <td><b>Horizontal resolution</b></td>
-                    <td style="width: 30%">
-                        <input type="range" min="100" max="16000" value="3000" step="100" id="simResSelX" />
-                        <output id="simResShowX"></output>
-                    </td>
-                    <td id="simWorldProperties" style="color:rgb(255, 255, 255); width: 50%"> Cellheight: 40m Sim
-                        width:
-                        40 km</td>
+                  <th scope="row">Rendering API</th>
+                  <td>WebGL2 / GLSL ES 3.00</td>
                 </tr>
                 <tr>
-                    <td><b>Vertical resolution</b></td>
-                    <td>
-                        <input type="range" min="100" max="500" value="300" step="10" id="simResSelY" />
-                        <output id="simResShowY"></output>
-                    </td>
-                    <td><i id="simResYWarning" style="color:rgb(255, 61, 61); display: none;">Vertical resolutions
-                            other
-                            than 300 are not optimized and may be buggy!</i></td>
+                  <th scope="row">Current Build</th>
+                  <td>v20 (physupg20)</td>
                 </tr>
                 <tr>
-                    <td><b>Simulation height</b></td>
-                    <td>
-                        <input type="range" min="5000" max="15000" value="12000" step="100" id="simHeightSel" />
-                        <output id="simHeightShow"></output>
-                    </td>
-                    <td><i id="simHeightWarning" style="color:rgb(255, 61, 61); display: none;">Sim heights other
-                            than
-                            12000 m are not optimized and may be buggy!</i></td>
+                  <th scope="row">Shader Pipeline</th>
+                  <td>30 bundled shaders (gzip)</td>
                 </tr>
+                <tr>
+                  <th scope="row">Boundary Mode</th>
+                  <td>Seamless horizontal wrap</td>
+                </tr>
+                <tr>
+                  <th scope="row">Precision</th>
+                  <td>highp float, sanitized RGBA16F</td>
+                </tr>
+                <tr>
+                  <th scope="row">Precipitation</th>
+                  <td>Rain, wet snow, sleet, hail</td>
+                </tr>
+                <tr>
+                  <th scope="row">Platforms</th>
+                  <td>Browser, PC, Android APK</td>
+                </tr>
+                <tr>
+                  <th scope="row">Base Engine</th>
+                  <td>niels747 / 2D-Weather-Sandbox</td>
+                </tr>
+              </tbody>
             </table>
-            <input type="button" value="Create New Simulation" onclick="loadData ()" />
-            <i>Move the mouse until you see a terrain you like, then just click to start.</i>
-        </form>
+          </aside>
+        </div>
+      </div>
+    </section>
 
-
-        <p style="margin-top: 70px;">
-            <label for="fileInput">Load Save File:</label>
-            <input type="file" id="fileInput" name="fileInput" accept=".weathersandbox " onchange="loadData()" />
-        </p>
-
-        <div class="example-files">
-            <h3>Example Save Files</h3>
-            <p><a style="color: white" href="./saves/Background image.weathersandbox">Background image</a></p>
-            <p><a style="color: white" href="./saves/Hotlake Valley.weathersandbox">Hotlake Valley</a></p>
-            <p><a style="color: white" href="./saves/Mountain uplift cell.weathersandbox">Mountain Uplift Cell at
-                    sunset</a></p>
-            <p><a style="color: white" href="./saves/480 km map with strong derecho.weathersandbox">480 km map with
-                    strong Derecho</a></p>
-            <p><a style="color: white" href="./saves/Three Nice Cells.weathersandbox">Three Nice Cells</a></p>
-            <p><a style="color: white" href="./saves/Mountain Snow Storm.weathersandbox">Mountain Snow Storm</a></p>
-            <p><a style="color: white" href="./saves/Powerful & Longlasting Cell.weathersandbox">Powerful &
-                    Longlasting
-                    Cell</a></p>
-            <p><a style="color: white" href="./saves/Rain Sucked Up.weathersandbox">Powerful updraft sucking up rain
-                    and
-                    turning it into hail.</a></p>
-            <p><a style="color: white" href="./saves/Powerful Hail and Snow Cells.weathersandbox">Powerful Hail and
-                    Snow
-                    Cells</a></p>
-            <p><a style="color: white" href="./saves/Very nice cell over coastal mountain.weathersandbox">Very nice
-                    cell
-                    over coastal mountain</a></p>
-            <p><a style="color: white" href="./saves/Awesome Convergence Cell.weathersandbox">Awesome Convergence
-                    Cell</a></p>
-            <p><a style="color: white" href="./saves/Two nice cells in lake valley.weathersandbox">Two nice cells in
-                    lake valley</a></p>
-            <p><a style="color: white" href="./saves/Insane CAPE.weathersandbox">Insane CAPE</a></p>
-            <p><a style="color: white" href="./saves/100 X 100 Test.weathersandbox">100 X 100 Test</a></p>
+    <!-- Features Section -->
+    <section id="features" class="section section-alt" aria-labelledby="features-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-index">03 // Capabilities</span>
+            <h2 id="features-heading" class="section-title">Simulation Features</h2>
+          </div>
+          <p class="section-desc">
+            Designed around physical cause and effect, scientific visibility, and direct hands-on control of terrain and atmosphere.
+          </p>
         </div>
 
-        <div id="help" class="tips">
-            <h2>Tips</h2>
-            <ul>
-                <li>Vertical resolution of 300 gives most realistic results</li>
-                <li>Larger horizontal resolutions allow stronger converging winds to develop, forming more
-                    realistic,
-                    longer lasting cells</li>
-                <li>Performance is mostly GPU dependent, GTX 1070 or better recommended for realtime gameplay</li>
-                <li>If you have a laptop with a dedicated GPU, make sure the browser is actually using it! It's
-                    often
-                    using the integrated graphics by default</li>
-                <li>Play in fullscreen mode (F11)</li>
+        <div class="features-grid">
+          <article class="feature-cell">
+            <span class="feature-code">SYS-01</span>
+            <h3>Coupled Fluid &amp; Cloud Physics</h3>
+            <p>High-precision advection, pressure projection, buoyancy, and latent heat exchange power evolving cumulus, stratus, and deep convective storm cells without numerical runaway.</p>
+          </article>
+
+          <article class="feature-cell">
+            <span class="feature-code">SYS-02</span>
+            <h3>Realistic Precipitation &amp; Ground</h3>
+            <p>Soft, cloud-occluded rain, snow, and hail emerge gradually beneath cloud bases, shaded by sun, shadows, and fog. Rain wets surfaces, snow accumulates on slopes, and hail bounces.</p>
+          </article>
+
+          <article class="feature-cell">
+            <span class="feature-code">SYS-03</span>
+            <h3>Volumetric Lighting &amp; Lightning</h3>
+            <p>Directional sunlight, atmospheric scattering, cloud shadows, crepuscular rays, and worker-generated procedural lightning bolts paired with multi-variant thunder audio.</p>
+          </article>
+
+          <article class="feature-cell">
+            <span class="feature-code">SYS-04</span>
+            <h3>21 Terrain &amp; Weather Tools</h3>
+            <p>Shape mountains, carve lakes, paint forests, snow, fire, urban blocks, runways, and industry. Inject heat, cold air, vapor, clouds, smoke, wind gusts, or erase clouds cleanly.</p>
+          </article>
+
+          <article class="feature-cell">
+            <span class="feature-code">SYS-05</span>
+            <h3>Live Weather Station Probes</h3>
+            <p>Deploy sounding probes anywhere in the atmosphere or terrain to inspect real local temperature, dew point, wet-bulb temperature, humidity, wind, and precipitation intensity.</p>
+          </article>
+
+          <article class="feature-cell">
+            <span class="feature-code">SYS-06</span>
+            <h3>Seamless World &amp; Dual Interface</h3>
+            <p>Continuous east-west wrapping across fluid, lighting, particles, and brushes eliminates edge seams. Switch instantly between the translucent Liquid Glass HUD and the Classic UI.</p>
+          </article>
+        </div>
+
+        <div class="modes-strip">
+          <h3 class="modes-strip-title">17 Included Atmospheric Display Modes</h3>
+          <ul class="modes-list">
+            <li>Realistic</li>
+            <li>Temperature (-26°C to 30°C)</li>
+            <li>Water Vapor</li>
+            <li>Horizontal Velocity</li>
+            <li>Vertical Velocity</li>
+            <li>IR Heating / Cooling</li>
+            <li>IR Down (-60°C to 26°C)</li>
+            <li>IR Up (-26°C to 30°C)</li>
+            <li>Precipitation Mass</li>
+            <li>Precipitation Heating / Cooling</li>
+            <li>Condensation / Evaporation</li>
+            <li>Rain Deposition</li>
+            <li>Snow Deposition</li>
+            <li>Soil Moisture</li>
+            <li>Curl / Vorticity</li>
+            <li>Relative Humidity / Cloud Density</li>
+            <li>Air Quality</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Gallery Section -->
+    <section id="gallery" class="section" aria-labelledby="gallery-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-index">04 // Visual Archive</span>
+            <h2 id="gallery-heading" class="section-title">Gameplay Gallery</h2>
+          </div>
+          <div class="filter-bar" role="group" aria-label="Filter screenshots">
+            <button class="filter-btn is-active" type="button" data-filter="all" aria-pressed="true">All</button>
+            <button class="filter-btn" type="button" data-filter="realistic" aria-pressed="false">Realistic</button>
+            <button class="filter-btn" type="button" data-filter="modes" aria-pressed="false">Telemetry Modes</button>
+            <button class="filter-btn" type="button" data-filter="interface" aria-pressed="false">Interface</button>
+          </div>
+        </div>
+
+        <div id="galleryGrid" class="gallery-grid">
+          <article class="gallery-item" data-category="realistic">
+            <button class="gallery-thumb" type="button" aria-label="Enlarge screenshot: Clean Volumetric Clouds and Wildfire Render">
+              <img src="assets/screenshots/hero_volcano_hd.jpg" alt="HUD-free high-resolution WCS2D render of volumetric storm clouds casting sun shadows over a volcanic slope" loading="lazy" width="1600" height="900" />
+            </button>
+            <div class="gallery-caption">
+              <span class="gallery-tag">Realistic // Clean Render</span>
+              <h3>Volumetric Clouds &amp; Sun Shadows</h3>
+              <p>High-resolution in-engine frame with crepuscular rays and glowing terrain plume.</p>
+            </div>
+          </article>
+
+          <article class="gallery-item" data-category="realistic">
+            <button class="gallery-thumb" type="button" aria-label="Enlarge screenshot: Live HUD Cloud Simulation">
+              <img src="assets/screenshots/01_real_volcano.jpg" alt="Active WCS2D live gameplay view with simulation clock, Liquid Glass dock, clouds, and volcanic smoke" loading="lazy" width="880" height="495" />
+            </button>
+            <div class="gallery-caption">
+              <span class="gallery-tag">Realistic // DISP_REAL</span>
+              <h3>Live Command Viewport</h3>
+              <p>Active WebGL2 session with live clock, compact tool dock, and translucent HUD.</p>
+            </div>
+          </article>
+
+          <article class="gallery-item" data-category="modes">
+            <button class="gallery-thumb" type="button" aria-label="Enlarge screenshot: Temperature Field">
+              <img src="assets/screenshots/02_temp_field.jpg" alt="WCS2D temperature field visualization showing warm surface air transitioning into cool upper atmosphere" loading="lazy" width="880" height="495" />
+            </button>
+            <div class="gallery-caption">
+              <span class="gallery-tag">Telemetry // DISP_TEMPERATURE</span>
+              <h3>Temperature Field (-26°C to 30°C)</h3>
+              <p>Inspect thermal gradients, surface heating, and buoyant updraft cores.</p>
+            </div>
+          </article>
+
+          <article class="gallery-item" data-category="modes">
+            <button class="gallery-thumb" type="button" aria-label="Enlarge screenshot: Relative Humidity and Cloud Density">
+              <img src="assets/screenshots/06_humidity.jpg" alt="WCS2D relative humidity and cloud density display mode showing dry amber upper air and saturated cyan clouds" loading="lazy" width="880" height="495" />
+            </button>
+            <div class="gallery-caption">
+              <span class="gallery-tag">Telemetry // DISP_HUMD</span>
+              <h3>Relative Humidity &amp; Density</h3>
+              <p>Pinpoint saturation zones where cloud condensation and precipitation initiate.</p>
+            </div>
+          </article>
+
+          <article class="gallery-item" data-category="modes">
+            <button class="gallery-thumb" type="button" aria-label="Enlarge screenshot: Infrared Heating and Cooling">
+              <img src="assets/screenshots/04_ir_heating.jpg" alt="WCS2D infrared heating and radiative cooling visualization with cool cloud tops and warm cloud bases" loading="lazy" width="880" height="495" />
+            </button>
+            <div class="gallery-caption">
+              <span class="gallery-tag">Telemetry // DISP_IRHEATING</span>
+              <h3>IR Heating &amp; Radiative Cooling</h3>
+              <p>Visualize cloud-top radiative cooling and longwave atmospheric energy exchange.</p>
+            </div>
+          </article>
+
+          <article class="gallery-item" data-category="modes">
+            <button class="gallery-thumb" type="button" aria-label="Enlarge screenshot: Downward Infrared Radiation">
+              <img src="assets/screenshots/10_ir_down.jpg" alt="WCS2D downward infrared radiation display mode (-60 to 26 degrees Celsius)" loading="lazy" width="880" height="495" />
+            </button>
+            <div class="gallery-caption">
+              <span class="gallery-tag">Telemetry // DISP_IRDOWNTEMP</span>
+              <h3>IR Down (-60°C to 26°C)</h3>
+              <p>Longwave downward radiation emitted by clouds and moist air toward the ground.</p>
+            </div>
+          </article>
+
+          <article class="gallery-item" data-category="modes">
+            <button class="gallery-thumb" type="button" aria-label="Enlarge screenshot: Upward Infrared Radiation">
+              <img src="assets/screenshots/11_ir_up.jpg" alt="WCS2D upward infrared radiation display mode showing cloud shielding of thermal emission" loading="lazy" width="880" height="495" />
+            </button>
+            <div class="gallery-caption">
+              <span class="gallery-tag">Telemetry // DISP_IRUPTEMP</span>
+              <h3>IR Up (-26°C to 30°C)</h3>
+              <p>Outgoing thermal emission contrasting warm clear ground against cold cloud tops.</p>
+            </div>
+          </article>
+
+          <article class="gallery-item" data-category="interface">
+            <button class="gallery-thumb" type="button" aria-label="Enlarge screenshot: Liquid Glass View Drawer">
+              <img src="assets/screenshots/08_ui_view.jpg" alt="WCS2D Liquid Glass View and display modes drawer open over live clouds" loading="lazy" width="880" height="495" />
+            </button>
+            <div class="gallery-caption">
+              <span class="gallery-tag">Interface // Liquid Glass</span>
+              <h3>Display &amp; Overlays Drawer</h3>
+              <p>Switch all 17 viewing modes, probes, fullscreen, and UI themes cleanly.</p>
+            </div>
+          </article>
+
+          <article class="gallery-item" data-category="interface">
+            <button class="gallery-thumb" type="button" aria-label="Enlarge screenshot: Liquid Glass Tools Drawer">
+              <img src="assets/screenshots/09_ui_tools.jpg" alt="WCS2D brushes and terrain tools drawer displaying interactive sliders and tool buttons" loading="lazy" width="880" height="495" />
+            </button>
+            <div class="gallery-caption">
+              <span class="gallery-tag">Interface // Command Dock</span>
+              <h3>21 Brushes &amp; Terrain Controls</h3>
+              <p>Adjust brush radius, power, invert mode, and full-width atmospheric bands.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download Section -->
+    <section id="download" class="section section-alt" aria-labelledby="download-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-index">05 // Distribution</span>
+            <h2 id="download-heading" class="section-title">Download WCS2D</h2>
+          </div>
+          <p class="section-desc">
+            Free downloads hosted directly from the project repository. Run instantaneously in the browser or install the portable desktop and Android packages.
+          </p>
+        </div>
+
+        <div class="download-grid">
+          <article class="download-card is-featured">
+            <span class="download-kind">Desktop Edition // Latest v20</span>
+            <h3>PC Portable Package</h3>
+            <p>
+              Complete standalone WCS2D v20 engine with embedded local launcher scripts for Windows, macOS, and Linux. Extract and double-click to play in an app window.
+            </p>
+            <ul class="download-specs">
+              <li>Build <span>v20 (physupg20)</span></li>
+              <li>Archive <span>ZIP (25.2 MB)</span></li>
+              <li>OS <span>Win 10/11, macOS, Linux</span></li>
             </ul>
-        </div>
+            <a class="btn btn-primary" href="downloads/Weather-Sandbox-2D-PC.zip" download="WCS2D-Weather-Command-Simulator-2D-PC-v20.zip">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M12 3v12" />
+                <polyline points="7,10 12,15 17,10" />
+                <path d="M4 19h16" />
+              </svg>
+              Download Game (ZIP)
+            </a>
+          </article>
 
-        <div class="controls">
-            <h2>Controls</h2>
-            <h3>Mouse</h3>
-            <ul>
-                <li>Middle mouse button to drag the simulation area around</li>
-                <li>Mouse wheel to zoom in and out, Or to change brush size while holding down B</li>
-                <li>Left mouse button to use selected tool. Hold down Ctrl (command on mac) to perform the inverted
-                    action</li>
-                <li>Touchscreen input is pretty basic for now, will add more controls in the future</li>
+          <article class="download-card">
+            <span class="download-kind">Mobile Edition // Android</span>
+            <h3>Android APK</h3>
+            <p>
+              Signed WebView wrapper with a built-in local HTTP server for full-screen WebGL2 play on Android devices. Large preset scenarios stream from GitHub Pages on demand.
+            </p>
+            <ul class="download-specs">
+              <li>Release <span>v1.0.0</span></li>
+              <li>Package <span>APK (25.4 MB)</span></li>
+              <li>Platform <span>Android 8.0+</span></li>
             </ul>
-            <h3>Keys</h3>
-            <table style="width: 100%">
-                <tr>
-                    <td>1 - 9</td>
-                    <td>Display Modes</td>
-                </tr>
-                <tr>
-                    <td>K</td>
-                    <td>Air Quality Display</td>
-                </tr>
-                <tr>
-                    <td>C</td>
-                    <td>Relative Humidity & Cloud Density Display</td>
-                </tr>
-                <tr>
-                    <td>QWERTYUIOP [ ] \</td>
-                    <td>Tools</td>
-                </tr>
-                <tr>
-                    <td>Left Ctrl</td>
-                    <td>Invert Tool Action</td>
-                </tr>
-                <tr>
-                    <td>Esc</td>
-                    <td>No Tool, Flashlight</td>
-                </tr>
-                <tr>
-                    <td>Arrows ◄ ▲ ▼ ►</td>
-                    <td>Move View</td>
-                </tr>
-                <tr>
-                    <td>+ -</td>
-                    <td>Zoom In / Out</td>
-                </tr>
-                <tr>
-                    <td>Right Ctrl</td>
-                    <td>Hold For Slower Pan speed</td>
-                </tr>
-                <tr>
-                    <td>Space Bar</td>
-                    <td>Pause / Resume</td>
-                </tr>
-                <tr>
-                    <td>Tab</td>
-                    <td>Show / Hide Velocity Vectors</td>
-                </tr>
-                <tr>
-                    <td>A</td>
-                    <td>Toggle Flight Simulator Mode. Vertical Mouse position controls elevator, Throttle: ▲ ▼ </td>
-                </tr>
-                <tr>
-                    <td>F</td>
-                    <td>Toggle camera following plane</td>
-                </tr>
-                <tr>
-                    <td>Shift</td>
-                    <td>Toggle Gear</td>
-                </tr>
-                <tr>
-                    <td>Z</td>
-                    <td>Drop water from airplane to extinguish fires</td>
-                </tr>
-                <tr>
-                    <td>CapsLk</td>
-                    <td>Autopilot</td>
-                </tr>
-                <tr>
-                    <td>.</td>
-                    <td>Brakes</td>
-                </tr>
-                <tr>
-                    <td>/</td>
-                    <td>Toggle Engine</td>
-                </tr>
-                <tr>
-                    <td>D</td>
-                    <td>Show / Hide Droplets</td>
-                </tr>
-                <tr>
-                    <td>X</td>
-                    <td>Toggle follow droplet</td>
-                </tr>
-                <tr>
-                    <td>G</td>
-                    <td>Show / Hide Sounding Graph</td>
-                </tr>
-                <tr>
-                    <td>N</td>
-                    <td>Show / Hide Weather Stations</td>
-                </tr>
-                <tr>
-                    <td>M</td>
-                    <td>Add / Remove Weather Stations</td>
-                </tr>
-                <tr>
-                    <td>H</td>
-                    <td>Show / Hide GUI</td>
-                </tr>
-                <tr>
-                    <td>V</td>
-                    <td>Reset View</td>
-                </tr>
-                <tr>
-                    <td>B</td>
-                    <td>Hold To Change Brush Size By Scrolling</td>
-                </tr>
-                <tr>
-                    <td>B x 2</td>
-                    <td>Toggle Whole Width Brush</td>
-                </tr>
-                <tr>
-                    <td>L</td>
-                    <td>Reload From Save File</td>
-                </tr>
-                <tr>
-                    <td>Home</td>
-                    <td>1 Iteration/sec</td>
-                </tr>
-                <tr>
-                    <td>End</td>
-                    <td>Auto Iterations/sec</td>
-                </tr>
-                <tr>
-                    <td>PgUp</td>
-                    <td>Increase Iterations/sec</td>
-                </tr>
-                <tr>
-                    <td>PgDn</td>
-                    <td>Decrease Iterations/sec</td>
-                </tr>
-            </table>
+            <a class="btn btn-secondary" href="downloads/Weather-Sandbox-2D-Android.apk" download="WCS2D-Weather-Sandbox-2D-Android.apk">
+              Download Android APK
+            </a>
+          </article>
+
+          <article class="download-card">
+            <span class="download-kind">Zero Install // Instant</span>
+            <h3>Web Browser Edition</h3>
+            <p>
+              Always runs the latest GitHub Pages build directly inside Chrome, Edge, Firefox, or Safari on desktop, tablet, and phone with full scenario support.
+            </p>
+            <ul class="download-specs">
+              <li>Build <span>v20 (Live)</span></li>
+              <li>Install <span>None required</span></li>
+              <li>Hosting <span>GitHub Pages HTTPS</span></li>
+            </ul>
+            <a class="btn btn-secondary" href="play.html">
+              Launch Fullscreen Web App
+            </a>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Updates / Changelog Section -->
+    <section id="updates" class="section" aria-labelledby="updates-heading">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="section-index">06 // Changelog</span>
+            <h2 id="updates-heading" class="section-title">Updates &amp; Release Notes</h2>
+          </div>
+          <p class="section-desc">
+            Active engineering updates focused on numerical stability, mobile GPU precision, atmospheric lighting realism, and precipitation physics.
+          </p>
         </div>
 
-        <div class="support">
-            <h1 style="color: rgb(0, 255, 0)">$ Support me on Patreon $</h1>
-            If you love my project and want to support its future development, please consider <a
-                href="https://www.patreon.com/user?u=76043935" target="_blank" rel="noopener noreferrer"
-                style="color: white">supporting me on patreon</a>
-            <br />
-            Every small amount helps! Thank you!
-            <br />
-            <br />
-            <br />
-            <i>By Niels Daemen</i>
-        </div>
-    </div>
-
-    </div>
-
-    <canvas id="graphCanvas"></canvas>
-    <canvas id="dropletInfoCanvas" width="90" height="50"
-        style="z-index: 1; position: absolute; left: 50%; top: 50%; display: none;"></canvas>
-    <canvas id="mainCanvas">
-        Your browser does not support HTML5, you must be using a really old browser!
-    </canvas>
-
-    <!-- Setup Mode Banner for Touch -->
-    <div id="setupBanner">
-        <span>Drag to change terrain</span>
-        <button id="setupStartBtn" type="button">Start Simulation</button>
-    </div>
-
-    <!-- Airplane Touch Controls Overlay -->
-    <div id="airplaneTouchHud">
-        <div class="hud-row">
-            <span style="font-size: 0.78rem; color: #cbd5e1;">Drag screen up/down for pitch</span>
-            <button id="planeExitBtn" class="hud-btn warn" type="button">Exit Plane</button>
-        </div>
-        <div class="hud-row">
-            <div class="hud-slider-wrap">
-                <span>Thr</span>
-                <input id="planeThrottleSlider" type="range" min="0" max="100" value="0" />
+        <div class="updates-list">
+          <article class="update-entry">
+            <div class="update-meta">
+              <span class="update-ver">v20 // physupg20</span>
+              <time class="update-date" datetime="2026-12-30">Dec 30, 2026</time>
             </div>
-            <button id="planeGearBtn" class="hud-btn" type="button">Gear</button>
-            <button id="planeBrakeBtn" class="hud-btn" type="button">Brakes</button>
-            <button id="planeDropBtn" class="hud-btn" type="button">Water</button>
-            <button id="planeApBtn" class="hud-btn" type="button">AP</button>
-            <button id="planeTurnBtn" class="hud-btn" type="button">Turn</button>
-            <button id="planeCamBtn" class="hud-btn active" type="button">Cam</button>
-            <button id="planeEngBtn" class="hud-btn active" type="button">Eng</button>
-        </div>
-    </div>
-
-    <!-- Slide-up Tools & Brush Drawer -->
-    <div id="hudToolsDrawer" class="hud-drawer">
-        <div class="drawer-header">
-            <span class="drawer-title">Brushes &amp; Tools</span>
-            <button id="closeToolsDrawerBtn" class="drawer-close" type="button">✕</button>
-        </div>
-        <div class="hud-row">
-            <div class="hud-slider-wrap">
-                <span>Size</span>
-                <input id="hudBrushSize" type="range" min="1" max="150" value="20" />
+            <div class="update-body">
+              <h3>Soft Precipitation, Cloud Occlusion &amp; Ground Interaction</h3>
+              <p>Major visual and physical upgrade to how rain, snow, and hail integrate with clouds, atmosphere, and terrain.</p>
+              <ul class="update-points">
+                <li>Softer, smoother rain streaks, snowflakes, and hailstones emerging gradually beneath cloud bases instead of abruptly above clouds.</li>
+                <li>Precipitation now responds dynamically to cloud occlusion, sun illumination, cloud shadows, and atmospheric fog.</li>
+                <li>Upgraded surface response: realistic ground wetness and splashes for rain, slope accumulation for snow, and distinct bouncing hail.</li>
+              </ul>
             </div>
-            <div class="hud-slider-wrap">
-                <span>Power</span>
-                <input id="hudBrushIntensity" type="range" min="0.005" max="0.05" step="0.001" value="0.01" />
+          </article>
+
+          <article class="update-entry">
+            <div class="update-meta">
+              <span class="update-ver">v19 // physupg19</span>
+              <time class="update-date" datetime="2026-12-30">Dec 30, 2026</time>
             </div>
+            <div class="update-body">
+              <h3>Mobile Artifact Elimination &amp; R8 Lightning Texture</h3>
+              <p>Resolved random white lines, streaks, and glowing dots appearing at startup and during mobile WebGL2 simulation.</p>
+              <ul class="update-points">
+                <li>Fixed FP16 2048 counter saturation by replacing single-value accumulation with 64-bin reduction and PBO summing.</li>
+                <li>Migrated procedural lightning texture uploads to clean R8/RED format with explicit alignment.</li>
+                <li>Hardened framebuffer initialization to guarantee clean sky rendering from frame one.</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="update-entry">
+            <div class="update-meta">
+              <span class="update-ver">v18 // physupg18</span>
+              <time class="update-date" datetime="2026-12-30">Dec 30, 2026</time>
+            </div>
+            <div class="update-body">
+              <h3>Cloud Brush Stability &amp; Seamless Horizontal Wrapping</h3>
+              <p>Eliminated high-power cloud NaN explosions and the vertical seam along the horizontal wrap boundary.</p>
+              <ul class="update-points">
+                <li>Added hard density clamping on the Cloud brush, highp float precision across physics shaders, safe temperature clamps before exp/pow, and velocity/NaN sanitization.</li>
+                <li>Enforced REPEAT horizontal wrapping, wrapped texelFetch and texture sampling, removed horizontal walls, and wrapped particle X positions and brush distances.</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="update-entry">
+            <div class="update-meta">
+              <span class="update-ver is-amber">v15 – v17</span>
+              <time class="update-date" datetime="2026-12-30">Dec 2026</time>
+            </div>
+            <div class="update-body">
+              <h3>Radiative Balance, Lightning Leader Safety &amp; Fall Speeds</h3>
+              <ul class="update-points">
+                <li>Initialized reflectedLight and sanitized ambientLight in the lighting shader to eliminate false red-sky runaway.</li>
+                <li>Fixed lightning leader NaN flashes and tuned rain, snow, and hail terminal fall speeds.</li>
+                <li>Corrected top-boundary CLAMP_TO_EDGE buoyancy bias causing gradual global warming.</li>
+              </ul>
+            </div>
+          </article>
+
+          <article class="update-entry">
+            <div class="update-meta">
+              <span class="update-ver is-amber">v1.0.0</span>
+              <time class="update-date" datetime="2026-12-29">Dec 29, 2026</time>
+            </div>
+            <div class="update-body">
+              <h3>Initial Public Release</h3>
+              <p>Launched the WebGL2 browser edition, signed Android APK with local HTTP asset server, portable PC desktop edition, Liquid Glass UI, and chunked scenario archive.</p>
+            </div>
+          </article>
         </div>
-        <div class="hud-row">
-            <button id="hudInvertBtn" class="hud-chip" type="button" style="flex:1;">± Invert</button>
-            <button id="hudWholeWidthBtn" class="hud-chip" type="button" style="flex:1;">↔ Full Width</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer" role="contentinfo">
+    <div class="container">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="#top" aria-label="WCS2D Home">
+            <img class="brand-mark" src="assets/wcs2d-mark.svg" alt="" width="30" height="30" />
+            <span class="brand-text">
+              <span class="brand-name">WCS2D</span>
+              <span class="brand-sub">Weather Command Simulator 2D</span>
+            </span>
+          </a>
+          <p>
+            Interactive 2D WebGL2 fluid and atmospheric weather simulation. Free to play online and open source on GitHub Pages.
+          </p>
         </div>
-        <div class="drawer-section-label">Navigation &amp; Atmosphere</div>
-        <div class="hud-grid">
-            <button class="hud-chip active" data-tool="TOOL_NONE" type="button">✋ Pan</button>
-            <button class="hud-chip" data-tool="TOOL_TEMPERATURE" type="button">🌡️ Heat</button>
-            <button class="hud-chip" data-tool="TOOL_COOL" type="button">🧊 Cool</button>
-            <button class="hud-chip" data-tool="TOOL_CLOUD" type="button">☁️ Cloud</button>
-            <button class="hud-chip" data-tool="TOOL_CLEAR_CLOUD" type="button">🌤️ Clear Cloud</button>
-            <button class="hud-chip" data-tool="TOOL_WATER" type="button">💧 Vapor</button>
-            <button class="hud-chip" data-tool="TOOL_WIND" type="button">🌬️ Wind</button>
-            <button class="hud-chip" data-tool="TOOL_SMOKE" type="button">💨 Smoke</button>
-            <button class="hud-chip" data-tool="TOOL_STATION" type="button">📡 Station</button>
-            <button class="hud-chip" data-tool="TOOL_ERASE_STATION" type="button">🧹 Del Probe</button>
+
+        <div class="footer-col">
+          <h4>Navigation</h4>
+          <ul class="footer-links">
+            <li><a href="#play">Play Online</a></li>
+            <li><a href="#about">About</a></li>
+            <li><a href="#features">Features</a></li>
+            <li><a href="#gallery">Gameplay Gallery</a></li>
+            <li><a href="#updates">Updates</a></li>
+          </ul>
         </div>
-        <div class="drawer-section-label">Terrain &amp; Surface</div>
-        <div class="hud-grid">
-            <button class="hud-chip" data-tool="TOOL_WALL_LAND" type="button">⛰️ Land</button>
-            <button class="hud-chip" data-tool="TOOL_ERASE_LAND" type="button">⛏️ Lower Land</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_SEA" type="button">🌊 Sea</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_FIRE" type="button">🔥 Fire</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_MOIST" type="button">🌱 Moist</button>
-            <button class="hud-chip" data-tool="TOOL_VEGETATION" type="button">🌲 Trees</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_SNOW" type="button">❄️ Snow</button>
-            <button class="hud-chip" data-tool="TOOL_CLEAR_SNOW" type="button">☀️ Clear Snow</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_URBAN" type="button">🏙️ Urban</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_RUNWAY" type="button">🛫 Runway</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_INDUSTRIAL" type="button">🏭 Industry</button>
+
+        <div class="footer-col">
+          <h4>Resources</h4>
+          <ul class="footer-links">
+            <li><a href="play.html">Standalone Web App</a></li>
+            <li><a href="downloads/Weather-Sandbox-2D-PC.zip" download="WCS2D-Weather-Command-Simulator-2D-PC-v20.zip">Download PC Edition (v20)</a></li>
+            <li><a href="downloads/Weather-Sandbox-2D-Android.apk" download="WCS2D-Weather-Sandbox-2D-Android.apk">Download Android APK</a></li>
+            <li><a href="https://github.com/yasser899/weather-sandbox-2d" target="_blank" rel="noopener">GitHub Repository</a></li>
+            <li><a href="https://github.com/yasser899/weather-sandbox-2d/blob/main/LICENSE" target="_blank" rel="noopener">License</a></li>
+          </ul>
         </div>
+      </div>
+
+      <div class="footer-bottom">
+        <span>WCS2D &mdash; Built on the open-source <a href="https://github.com/niels747/2D-Weather-Sandbox" target="_blank" rel="noopener">2D-Weather-Sandbox</a> simulation engine.</span>
+        <span>Hosted free on GitHub Pages</span>
+      </div>
     </div>
+  </footer>
 
-    <!-- Slide-up Display & Overlays Drawer -->
-    <div id="hudViewDrawer" class="hud-drawer">
-        <div class="drawer-header">
-            <span class="drawer-title">Display &amp; Overlays</span>
-            <button id="closeViewDrawerBtn" class="drawer-close" type="button">✕</button>
-        </div>
-        <div class="drawer-section-label">Display Mode</div>
-        <div class="hud-grid">
-            <button class="hud-chip active" data-display="DISP_REAL" type="button">Realistic</button>
-            <button class="hud-chip" data-display="DISP_TEMPERATURE" type="button">Temp</button>
-            <button class="hud-chip" data-display="DISP_WATER" type="button">Water</button>
-            <button class="hud-chip" data-display="DISP_HUMD" type="button">Humidity</button>
-            <button class="hud-chip" data-display="DISP_HORIVEL" type="button">Wind X</button>
-            <button class="hud-chip" data-display="DISP_VERTVEL" type="button">Wind Y</button>
-            <button class="hud-chip" data-display="DISP_AIRQUALITY" type="button">Air Qual</button>
-            <button class="hud-chip" data-display="DISP_IRHEATING" type="button">IR Heat</button>
-            <button class="hud-chip" data-display="DISP_IRDOWNTEMP" type="button">IR Down</button>
-            <button class="hud-chip" data-display="DISP_IRUPTEMP" type="button">IR Up</button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_MASS" type="button">Precip M</button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_HEAT" type="button">Precip H</button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_VAPOR" type="button">Precip V</button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_RAIN" type="button">Rain Dep</button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_SNOW" type="button">Snow Dep</button>
-            <button class="hud-chip" data-display="DISP_SOIL_MOISTURE" type="button">Soil M</button>
-            <button class="hud-chip" data-display="DISP_CURL" type="button">Curl</button>
-        </div>
-        <div class="drawer-section-label">Overlays &amp; Camera</div>
-        <div class="hud-grid">
-            <button id="hudGraphBtn" class="hud-chip" type="button">📊 Graph</button>
-            <button id="hudDropsBtn" class="hud-chip" type="button">🌧️ Drops</button>
-            <button id="hudVecBtn" class="hud-chip" type="button">🧭 Vectors</button>
-            <button id="hudStationsBtn" class="hud-chip active" type="button">📡 Stations</button>
-            <button id="hudClearStationsBtn" class="hud-chip" type="button">🗑️ Clear Probes</button>
-            <button id="hudResetViewBtn" class="hud-chip" type="button">🔄 Reset View</button>
-            <button id="hudFullscreenBtn" class="hud-chip" type="button">⛶ Full</button>
-            <button id="hudLiquidGlassBtn" class="hud-chip active" type="button">✨ Glass</button>
-        </div>
-        <div class="drawer-section-label">Stage Controls</div>
-        <div class="hud-row">
-            <button id="hudRestartDrawerBtn" class="hud-chip" type="button" style="flex:1;">↻ Restart Stage</button>
-            <button id="hudHomeDrawerBtn" class="hud-chip" type="button" style="flex:1;">⌂ Main Menu</button>
-        </div>
+  <!-- Lightbox Modal -->
+  <div id="lightbox" class="lightbox" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Screenshot viewer">
+    <div class="lightbox-inner">
+      <div class="lightbox-top">
+        <span id="lightboxCounter">1 / 9</span>
+        <button id="lightboxClose" class="btn btn-secondary btn-sm" type="button">Close (Esc)</button>
+      </div>
+      <div class="lightbox-img-wrap">
+        <button id="lightboxPrev" class="lightbox-nav lightbox-prev" type="button" aria-label="Previous screenshot">&lt;</button>
+        <img id="lightboxImg" src="" alt="" />
+        <button id="lightboxNext" class="lightbox-nav lightbox-next" type="button" aria-label="Next screenshot">&gt;</button>
+      </div>
+      <p id="lightboxCap" class="lightbox-cap"></p>
     </div>
+  </div>
 
-    <!-- Compact Liquid Glass / Classic Bottom Dock -->
-    <button id="mobileHudToggle" type="button">Controls ▲</button>
-    <div id="mobileHud">
-        <button id="hudPauseBtn" class="dock-btn icon-only" type="button" title="Pause / Play">⏸</button>
-        <button id="hudToolsBtn" class="dock-btn" type="button">✋ Pan</button>
-        <button id="hudViewBtn" class="dock-btn" type="button">🌤️ View</button>
-        <button id="hudPlaneBtn" class="dock-btn icon-only" type="button" title="Flight Mode">✈️</button>
-        <button id="hudRestartBtn" class="dock-btn icon-only" type="button" title="Restart Stage">↻</button>
-        <button id="hudHomeBtn" class="dock-btn icon-only" type="button" title="Main Menu">⌂</button>
-        <button id="hudGuiBtn" class="dock-btn icon-only" type="button" title="Advanced Settings">⚙️</button>
-        <button id="hudHideBtn" class="dock-btn icon-only" type="button" title="Hide Controls">▼</button>
-    </div>
-
-    <script>
-        (function initLiquidGlassIntroEngine() {
-            // Sync initial Liquid Glass vs Classic state from saved preference
-            if (typeof window.setLiquidGlassEnabled === 'function') {
-                window.setLiquidGlassEnabled(window.isLiquidGlassEnabled());
-            }
-
-            const introToggle = document.getElementById('introGlassToggle');
-            if (introToggle) {
-                introToggle.addEventListener('click', function() {
-                    if (typeof window.setLiquidGlassEnabled === 'function') {
-                        window.setLiquidGlassEnabled(!window.isLiquidGlassEnabled());
-                    }
-                });
-            }
-
-            // Generate a thin, refined physics-computed Snell bezel displacement map for the Intro SVG filter
-            const feImg = document.getElementById('lgDispMapImg');
-            if (feImg) {
-                try {
-                    const size = 256;
-                    const c = document.createElement('canvas');
-                    c.width = size;
-                    c.height = size;
-                    const ctx = c.getContext('2d');
-                    const img = ctx.createImageData(size, size);
-                    const data = img.data;
-
-                    function sdRoundRect(x, y) {
-                        const bx = 0.97, by = 0.97, r = 0.14;
-                        const qx = Math.abs(x) - (bx - r);
-                        const qy = Math.abs(y) - (by - r);
-                        return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
-                    }
-
-                    const eps = 0.012;
-                    const bezel = 0.15;
-                    for (let py = 0; py < size; py++) {
-                        const ny = ((py + 0.5) / size) * 2.0 - 1.0;
-                        for (let px = 0; px < size; px++) {
-                            const nx = ((px + 0.5) / size) * 2.0 - 1.0;
-                            const d = sdRoundRect(nx, ny);
-                            let gx = sdRoundRect(nx + eps, ny) - sdRoundRect(nx - eps, ny);
-                            let gy = sdRoundRect(nx, ny + eps) - sdRoundRect(nx, ny - eps);
-                            const glen = Math.hypot(gx, gy) || 1.0;
-                            gx /= glen;
-                            gy /= glen;
-
-                            const edge = Math.max(-d, 0.0);
-                            const u = Math.min(1.0, edge / bezel);
-                            const t = 1.0 - u;
-                            const bevelSlope = Math.pow(t, 2.2) * 0.9;
-
-                            const dx = Math.max(-1.0, Math.min(1.0, -(gx * bevelSlope * 0.55 + nx * 0.03)));
-                            const dy = Math.max(-1.0, Math.min(1.0, -(gy * bevelSlope * 0.55 + ny * 0.03)));
-
-                            const idx = (py * size + px) * 4;
-                            data[idx] = Math.round(128 + dx * 127);
-                            data[idx + 1] = Math.round(128 + dy * 127);
-                            data[idx + 2] = 128;
-                            data[idx + 3] = 255;
-                        }
-                    }
-                    ctx.putImageData(img, 0, 0);
-                    const dataUrl = c.toDataURL('image/png');
-                    feImg.setAttribute('href', dataUrl);
-                    feImg.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', dataUrl);
-
-                    // Enable SVG url() backdrop-filter on Chromium browsers (Desktop Chrome, Android Chrome on S24 Ultra, Edge)
-                    const isChromium = !!window.chrome || /Chrome|Chromium|Edg|Android/.test(navigator.userAgent);
-                    if (isChromium) {
-                        document.documentElement.classList.add('lg-svg-backdrop');
-                    }
-                } catch (e) {}
-            }
-
-            // Specular highlight tracking on Intro screen Liquid Glass panels
-            const introScreen = document.getElementById('IntroScreen');
-            if (introScreen) {
-                introScreen.addEventListener('pointermove', function(e) {
-                    const card = e.target && e.target.closest ? e.target.closest('.sounding-container, .resolution-warning, #help, .controls, .example-files, .support') : null;
-                    if (!card)
-                        return;
-                    const r = card.getBoundingClientRect();
-                    if (r.width > 0 && r.height > 0) {
-                        card.style.setProperty('--lg-mx', (((e.clientX - r.left) / r.width) * 100).toFixed(1) + '%');
-                        card.style.setProperty('--lg-my', (((e.clientY - r.top) / r.height) * 100).toFixed(1) + '%');
-                    }
-                }, { passive: true });
-            }
-        })();
-    </script>
+  <script src="assets/site.js" defer></script>
 </body>
-
 </html>

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://yasser899.github.io/weather-sandbox-2d/sitemap.xml
