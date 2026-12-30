@@ -152,15 +152,17 @@ void main()
 
     // gravity for convection interpolated between this and above cell to fix wierd waves
     // Because vertical velocity is defined at the top of the cell while temperature is defined in it's center.
-    float gravityForce = ((base[TEMPERATURE] + baseX0Yp[TEMPERATURE]) * 0.5 - (getInitialT(int(fragCoord.y)) + getInitialT(int(fragCoord.y) + 1)) * 0.5) * gravMult;
+    if (fragCoord.y < resolution.y - 1.0) {
+      float gravityForce = ((base[TEMPERATURE] + baseX0Yp[TEMPERATURE]) * 0.5 - (getInitialT(int(fragCoord.y)) + getInitialT(int(fragCoord.y) + 1)) * 0.5) * gravMult;
 
-    // float gravityForce = (base[3] - initial_T[int(fragCoord.y)]) * gravMult;
+      gravityForce -= water[CLOUD] * gravMult * waterWeight;         // cloud water weight added to gravity force
 
-    gravityForce -= water[CLOUD] * gravMult * waterWeight;         // cloud water weight added to gravity force
+      gravityForce -= precipFeedback[MASS] * gravMult * waterWeight; // precipitation weigth added to gravity force
 
-    gravityForce -= precipFeedback[MASS] * gravMult * waterWeight; // precipitation weigth added to gravity force
-
-    base[VY] += gravityForce;
+      base[VY] += gravityForce;
+    } else {
+      base[VY] = 0.0; // rigid lid at top boundary prevents CLAMP_TO_EDGE buoyancy bias and stratospheric sinking/warming
+    }
 
     // base.x += sin(texCoord.x * PI * 2.0 + iterNum * 0.000005) * (1. - texCoord.y) * 0.00015; // phantom force to simulate high and low pressure areas
 
