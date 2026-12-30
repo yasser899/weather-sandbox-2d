@@ -490,11 +490,10 @@ vec4 computeAirColor()
   float wPellet = mix(0.0, precipPhase[PHASE_PELLET] * invP, phaseBlend);
   float wHail = mix(0.0, precipPhase[PHASE_HAIL] * invP, phaseBlend);
 
-  // Volumetric cloud self-shading: fluffy bright wisps/edges, cooler denser depth in thick storm cores
-  float cloudShade = 1.0 / (cloudwater * 0.14 + 1.0);
-  vec3 cloudCol = mix(vec3(0.46, 0.50, 0.57), vec3(0.97, 0.98, 1.0), cloudShade);
+  // Original luminous cloud shading & density curve (seamless merging, no dark artificial borders)
+  vec3 cloudCol = vec3(1.0 / (cloudwater * 0.005 + 1.0)); // 0.10 white to black
+  float cloudDensity = max(cloudwater * 13.6, 0.0);
 
-  float cloudDensity = cloudwater * 11.5;
   // Subtle translucent precipitation curtain (cool slate-blue for rain/hail, pale silver for snow; never stark white cone)
   float precipDensity = precip * 0.42;
   float totalDensity = cloudDensity + precipDensity;

@@ -345,19 +345,29 @@ void main()
           base.xy += windMove * 5.0 * weight * userInputValues[BRUSH_INTENSITY];
         }
         base.xy = clamp(base.xy, vec2(-0.45), vec2(0.45));
-      } else if (userInputType == 5 && wall[DISTANCE] != 0) {                          // cloud & water vapor brush (original unrestricted cloud buildup + Clear Cloud)
-        float softW = weight;
-        float amt = userInputValues[BRUSH_INTENSITY] * softW;
+      } else if (userInputType == 5 && wall[DISTANCE] != 0) {                          // cloud & water vapor brush (exact thermodynamic invariant — zero cold sink)
+        float amt = userInputValues[BRUSH_INTENSITY] * weight;
         if (amt > 0.0) {
           float sat = maxWater(realTemp);
-          float cloudAdd = amt * 1.45;
-          water[TOTAL] = max(water[TOTAL] + cloudAdd, mix(water[TOTAL], sat + cloudAdd, clamp(amt * 5.0, 0.0, 0.12)));
-          water[CLOUD] = max(water[CLOUD] + cloudAdd * 0.85, max(water[TOTAL] - sat, 0.0));
+          if (water[CLOUD] > 0.0) {
+            // Original TOOL_WATER invariant: add equal mass to CLOUD & TOTAL so overSaturation stays unchanged (dT = 0)
+            water[CLOUD] += amt;
+            water[TOTAL] += amt;
+          } else {
+            // Humidify smoothly toward saturation first; never inject liquid cloud water into unsaturated air (prevents evaporative cold downdraft)
+            float prevTotal = water[TOTAL];
+            float vaporAdd = (prevTotal < sat) ? max(amt, (sat - prevTotal) * clamp(amt * 5.0, 0.0, 0.22)) : amt;
+            water[TOTAL] = prevTotal + vaporAdd;
+            water[CLOUD] = max(water[TOTAL] - sat, 0.0);
+          }
+          water[TOTAL] = max(water[TOTAL], 0.0);
+          water[CLOUD] = max(water[CLOUD], 0.0);
         } else {
-          // Inverted / Clear Clouds tool: smoothly disperse clouds, excess moisture, and active precipitation
+          // Inverted / Clear Clouds tool: smoothly disperse clouds & matching vapor without artificial temperature spikes
           float clearAmt = abs(amt) * 10.0;
-          water[CLOUD] = max(water[CLOUD] - clearAmt, 0.0);
-          water[TOTAL] = max(water[TOTAL] - clearAmt * 0.75, 0.0);
+          float cloudRemoved = min(water[CLOUD], clearAmt);
+          water[CLOUD] -= cloudRemoved;
+          water[TOTAL] = max(water[TOTAL] - max(cloudRemoved, clearAmt * 0.50), 0.0);
           water[PRECIPITATION] = max(water[PRECIPITATION] - clearAmt * 0.85, 0.0);
           precipPhase = max(precipPhase - vec4(clearAmt * 0.85), vec4(0.0));
         }
