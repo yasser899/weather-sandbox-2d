@@ -393,7 +393,7 @@ float lightningIntensityOverTime(float Tin, vec2 lightningPos, float intensity)
 
   float T = max(mod(T0, repeatPeriod), minT);
 
-  return max((1. / (0.05 + pow(T * 2.0, 3.))) - 0.005, 0.) * pow(intensity, 2.0); // fading out curve
+  return max((1. / (0.05 + pow(max(T * 2.0, 0.0), 3.))) - 0.005, 0.) * pow(max(intensity, 0.0), 2.0); // fading out curve (NaN-safe on mobile GPUs)
 }
 
 vec3 displayLightning(vec2 pos, float lightningTime, float currentLightningIntensity)
@@ -563,7 +563,7 @@ vec4 computeAirColor()
       float currentLightningIntensity = lightningIntensityOverTime(lightningTime, lightningPos, lightningIntensityParam);
 
       if (lightningIntensityParam > 1.0) { // CG
-        emittedLight += displayLightning(lightningPos, lightningTime, currentLightningIntensity);
+        emittedLight += min(displayLightning(lightningPos, lightningTime, currentLightningIntensity), vec3(40.0));
         emittedLight /= 1. + cloudDensity * 100.0;
       }
 
@@ -573,7 +573,7 @@ vec4 computeAirColor()
       dist.x *= aspectRatios[0];
       float lightningOnLight = lightningOnLightBrightness / (dot(dist, dist) + 0.03);
       lightningOnLight *= currentLightningIntensity;
-      onLight += vec3(lightningOnLight);
+      onLight += vec3(clamp(lightningOnLight, 0.0, 2.5));
     }
   }
 
@@ -832,7 +832,7 @@ void main()
 
         float waveLength = map_range(angle, 40.0, 42.0, 400., 700.);
 
-        vec3 rainbowCol = spectral_zucconi(waveLength) * min(pow(lightIntensity, 2.0) * 1.9, 1.0) * min(water[PRECIPITATION] * 3.0, 1.0) * liquidRainFactor * 0.7;
+        vec3 rainbowCol = spectral_zucconi(waveLength) * min(pow(max(lightIntensity, 0.0), 2.0) * 1.9, 1.0) * min(water[PRECIPITATION] * 3.0, 1.0) * liquidRainFactor * 0.7;
 
         emittedLight += rainbowCol;
         opacity = max(opacity - length(rainbowCol), 0.); // remove some white rain to prevent overbrightening and increase color saturation

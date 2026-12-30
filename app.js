@@ -495,12 +495,12 @@ const guiControls_default = {
   subZeroThreshold : 0.28,   // faint cold wisps stay dry; developed snow clouds precipitate cleanly
   spawnChance : 0.00050,     // balanced for raised thresholds + onset ramp across 1500x300 & 3000x300
   snowDensity : 0.2,        // 0.3
-  fallSpeed : 0.0003,
+  fallSpeed : 0.00075,
   growthRate0C : 0.0001,    // 0.0005
   growthRate_30C : 0.001,   // 0.01
   freezingRate : 0.01,
   meltingRate : 0.01,
-  evapRate : 0.00045, // stray droplets leaving dissolving clouds evaporate cleanly before clear sky
+  evapRate : 0.00028, // balanced so rain/snow/hail survive descent to the ground beneath clouds
   displayMode : 'DISP_REAL',
   wrapHorizontally : true,
   SmoothCam : true,
