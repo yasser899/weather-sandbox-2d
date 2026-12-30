@@ -100,14 +100,27 @@ void main()
                           //   1.08..1.95  true convective hail (glacial ice density 0.917)
                           //   2.05..4.95  bouncing / rolling hailstone or sleet pellet on terrain
 
-  // Stable per-particle variation seed so sizes/growth vary naturally without flickering
-  float idSeed = fract(sin(float(gl_VertexID) * 12.9898 + 78.233) * 43758.5453);
+  // Stable bit-exact per-particle variation seeds (matches precipDisplayShader.vert exactly, zero Adreno banding)
+  uint _vid1 = uint(gl_VertexID);
+  _vid1 = (_vid1 ^ 61u) ^ (_vid1 >> 16u);
+  _vid1 *= 9u;
+  _vid1 = _vid1 ^ (_vid1 >> 4u);
+  _vid1 *= 0x27d4eb2du;
+  _vid1 = _vid1 ^ (_vid1 >> 15u);
+  float idSeed = float(_vid1 & 0x00FFFFFFu) / 16777216.0;
+  uint _vid2 = uint(gl_VertexID) * 1664525u + 1013904223u;
+  _vid2 = (_vid2 ^ (_vid2 >> 13u)) * 1274126177u;
+  _vid2 = _vid2 ^ (_vid2 >> 16u);
+  float driftSeed = float(_vid2 & 0x00FFFFFFu) / 16777216.0;
 
   if (mass[WATER] < 0.) { // inactive
-    // Strictly uniform, collision-free map-wide sampling across [0, 1]^2 for all map widths
-    float vid = float(gl_VertexID);
-    texCoord = vec2(random2d(vec2(vid * 0.01731 + iterNum * 0.3754, mass[WATER] + dropPosition.x * 1.13)),
-                    random2d(vec2(vid * 0.03197 + iterNum * 0.073162, mass[ICE] + dropPosition.y * 1.37)));
+    // Strictly uniform, collision-free integer-hashed map-wide sampling across [0, 1]^2 (mobile Adreno safe)
+    uint vidU = uint(gl_VertexID);
+    uint iterU = uint(max(iterNum, 0.0));
+    uint hx = hash(vidU * 747796405u + iterU * 2891336453u + 1013904223u);
+    uint hy = hash((vidU ^ (iterU * 1664525u)) * 277803737u + 2246822519u);
+    texCoord = vec2(float(hx & 0x00FFFFFFu) / 16777216.0,
+                    float(hy & 0x00FFFFFFu) / 16777216.0);
 
     // Sample water first so clear-sky and wall inactive droplets skip baseTex/wallTex fetches entirely
     water = texture(waterTex, texCoord);
@@ -134,24 +147,26 @@ void main()
           // Convex onset ramp over first 0.25 above threshold suppresses marginal wisps; sublinear cap distributes across thick cloud bases
           float onsetRamp = smoothstep(0.0, 0.25, rawExcess);
           float cloudExcess = onsetRamp * pow(min(rawExcess, 2.5), 0.72);
-          float spawnChance = (cloudExcess / effInactive) * resolution.x * resolution.y * spawnChanceMult;
-          spawnChance = min(spawnChance, 0.18);
+          float spawnChance = (cloudExcess / effInactive) * resolution.x * resolution.y * spawnChanceMult * 1.25;
+          spawnChance = min(spawnChance, 0.22);
 
-          // Independent stochastic threshold per droplet
-          float nrmRand = random2d(vec2(vid * 0.0713 + iterNum * 0.131, mass[WATER] * 1.371 + mass[ICE] * 2.917));
+          // Independent integer-hashed stochastic threshold per droplet
+          uint hr = hash(hx ^ (hy * 3266489917u) ^ (iterU * 668265263u));
+          float nrmRand = float(hr & 0x00FFFFFFu) / 16777216.0;
 
           if (spawnChance > nrmRand) {
             spawned = true;
             newPos = vec2((texCoord.x - 0.5) * 2., (texCoord.y - 0.5) * 2.);
 
-            float sizeVar = mix(0.82, 1.24, idSeed);
+            // Natural skewed size spectrum: more fine-to-medium hydrometeors, fewer heavy ones
+            float sizeVar = mix(0.68, 1.48, idSeed * idSeed);
             float spawnMass = initalMass * sizeVar;
 
             if (TwC <= 0.0) { // freezing wet-bulb (includes 0 C and slightly above 0 C in subsaturated air)
               newMass[WATER] = 0.0;
               newMass[ICE] = spawnMass;
               feedback[HEAT] += newMass[ICE] * meltingHeat;
-              newDensity = clamp(snowDensity * mix(0.82, 1.20, idSeed), 0.10, 0.34);
+              newDensity = clamp(snowDensity * mix(0.76, 1.26, driftSeed), 0.10, 0.34);
 
               // Preserve lightning generation in deep convective ice clouds
               vec4 lightningData = texture(lightningDataTex, vec2(0.5));
@@ -320,7 +335,7 @@ void main()
         float airTempAbove = potentialToRealT(airAboveBase[TEMPERATURE], min(surfUv.y + texelSize.y, 0.995));
         float TwAboveC = KtoC(wetBulbTempK(airTempAbove, airAboveWater[TOTAL]));
         float groundTempK = (surfWall[TYPE] == WALLTYPE_WATER) ? texture(baseTex, surfUv)[TEMPERATURE]
-                          : ((surfWater[GROUND_TEMP] > 100.0) ? surfWater[GROUND_TEMP] : airTempAbove);
+                          : ((surfWater[GROUND_TEMP] > 150.0 && surfWater[GROUND_TEMP] < 400.0) ? surfWater[GROUND_TEMP] : airTempAbove);
         float groundC = KtoC(groundTempK);
 
         bool isHail = (newDensity >= 1.05 && newMass[ICE] > 0.04);
@@ -535,26 +550,42 @@ void main()
         float termMult;
         if (isHail) {
           // Terminal fall velocity of hail scales with sqrt(diameter * density) (~12 m/s pea -> ~30 m/s large hail)
-          termMult = clamp(1.65 * sqrt(curRad * curPhysDens) * mix(0.92, 1.12, idSeed), 1.55, 3.60);
+          termMult = clamp(1.65 * sqrt(curRad * curPhysDens) * mix(0.90, 1.14, idSeed), 1.55, 3.65);
         } else if (iceFrac < 0.12) {
-          // Rain / Freezing Rain: drop size increases fall speed
-          termMult = clamp(1.05 * pow(max(totalMass * 4.0, 0.35), 0.22) * mix(0.88, 1.14, idSeed), 0.92, 1.65);
+          // Rain / Freezing Rain: larger drops fall noticeably faster than small drizzle drops
+          termMult = clamp(1.04 * pow(max(totalMass * 4.2, 0.30), 0.28) * mix(0.84, 1.18, idSeed), 0.85, 1.85);
         } else if (newDensity >= 0.82 && iceFrac >= 0.65) {
           // Hard Sleet / Ice Pellets
-          termMult = clamp(1.10 * pow(max(totalMass * 3.5, 0.40), 0.20), 0.95, 1.48);
+          termMult = clamp(1.12 * pow(max(totalMass * 3.5, 0.40), 0.22) * mix(0.92, 1.08, idSeed), 0.94, 1.55);
         } else if (newDensity >= 0.48 && iceFrac >= 0.78) {
           // Rimed Graupel pellets
-          termMult = clamp(mix(0.65, 1.00, (newDensity - 0.48) / 0.24) * pow(max(totalMass * 3.5, 0.45), 0.16), 0.60, 1.15);
+          termMult = clamp(mix(0.62, 1.02, (newDensity - 0.48) / 0.24) * pow(max(totalMass * 3.5, 0.45), 0.18) * mix(0.90, 1.12, idSeed), 0.58, 1.20);
         } else {
-          // Dry Snow smoothly transitioning to heavier Wet Snow (drifts gently and settles softly)
+          // Dry Snow smoothly transitioning to heavier Wet Snow (unique individual terminal speeds)
           float wetWeight = clamp(1.0 - iceFrac, 0.0, 1.0);
-          termMult = mix(mix(0.28, 0.48, clamp((newDensity - 0.12) / 0.36, 0.0, 1.0)), 0.72, wetWeight) * mix(0.85, 1.16, idSeed);
+          float snowBase = mix(0.24, 0.46, clamp((newDensity - 0.10) / 0.38, 0.0, 1.0));
+          termMult = mix(snowBase, 0.74, wetWeight) * mix(0.76, 1.24, driftSeed);
         }
 
         // Heavier hail has stronger momentum / inertia against sudden wind gusts; snow drifts fully with wind
-        float windCoupling = isHail ? clamp(0.82 - 0.075 * totalMass, 0.48, 0.80) : mix(1.0, 0.90, curPhysDens);
+        float windCoupling = isHail ? clamp(0.80 - 0.08 * totalMass, 0.44, 0.78)
+                           : (iceFrac >= 0.12 ? mix(1.0, 0.92, curPhysDens)
+                           : clamp(1.0 - 0.06 * totalMass, 0.82, 1.0));
 
-        vec2 stepVec = vec2(base.x * windCoupling, base.y) / resolution * 2.0;
+        // Continuous aerodynamic horizontal gliding / vortex-shedding ONLY for falling dry-to-damp snow crystals
+        // Driven strictly by actual fall coordinate & per-particle identity (never rapid time jitter or vertical bobbing)
+        float snowGlideWeight = (!isHail && newDensity < 0.52)
+          ? smoothstep(0.12, 0.55, iceFrac) * smoothstep(0.52, 0.24, newDensity)
+          : 0.0;
+        float localTurb = clamp(length(base.xy) * 3.5, 0.0, 1.0);
+        float glideFreqA = mix(19.0, 34.0, driftSeed);
+        float glideFreqB = mix(7.0, 13.0, idSeed);
+        float altPhase = dropPosition.y * glideFreqA + dropPosition.x * 2.5 + driftSeed * 6.28318;
+        float slowCurve = sin(dropPosition.y * glideFreqB + idSeed * 6.28318);
+        float snowGlideX = snowGlideWeight * (sin(altPhase) * 0.65 + slowCurve * 0.35)
+                         * mix(0.0022, 0.0046, localTurb) * mix(0.65, 1.25, idSeed);
+
+        vec2 stepVec = vec2(base.x * windCoupling + snowGlideX, base.y) / resolution * 2.0;
         stepVec.y -= fallSpeed * termMult;
 
         vec2 candPos = newPos + stepVec;

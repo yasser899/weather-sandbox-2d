@@ -69,28 +69,31 @@ void main()
     if (height < texelSize.y) {
       wall[TYPE] = WALLTYPE_WATER;                                                                            // set walltype to water
       base[TEMPERATURE] = CtoK(25.0);                                                                         // set water temperature to 25 C
+      water[TOTAL] = 1002.0;                                                                                  // water wall sentinel
     } else {
       wall[TYPE] = WALLTYPE_LAND;                                                                             // set walltype to land
+      base[TEMPERATURE] = 1000.0;                                                                             // neutral snow-melt sentinel (prevents +1000K spike in pressureShader)
+      water[TOTAL] = 1001.0;                                                                                  // land wall sentinel (fixes uninitialized terrain stripes in SETUP_MODE)
       water[SOIL_MOISTURE] = 25.0;                                                                            // soil moisture in mm
 
-      wall[VEGETATION] = int(110.0 - fragCoord.y * 2. + noise(fragCoord.x * 0.01 + rand(seed) * 10.) * 150.); // set vegitation
+      wall[VEGETATION] = int(clamp(110.0 - fragCoord.y * 2. + noise(fragCoord.x * 0.01 + rand(seed) * 10.) * 150., 0.0, 127.0)); // clamped vegetation
 
       water[SNOW] = max(map_rangeC(height_m, 2000.0, 5000.0, 0.0, 100.0), 0.);                                // set snow
       float initAirT = potentialToRealT(getInitialT(int(texCoord.y * (1.0 / texelSize.y))));
       water[GROUND_TEMP] = (water[SNOW] > 0.5) ? min(initAirT, CtoK(-0.5)) : initAirT;                        // initial land ground temp (K)
     }
   } else {                                                                                                    // air, not wall
-    wall[DISTANCE] = 255;                                                                                     // reset distance to wall
+    wall[DISTANCE] = 127;                                                                                     // max valid signed int8 distance (255 wraps to -1 in RGBA8I)
     base[TEMPERATURE] = getInitialT(int(texCoord.y * (1.0 / texelSize.y)));                                   // set temperature
 
     float realTemp = potentialToRealT(base[TEMPERATURE]);
 
-    if (texCoord.y < 0.20) // set dew point
-      water[TOTAL] = maxWater(realTemp - 2.0);
-    else
-      water[TOTAL] = maxWater(realTemp - 20.0);
+    // Smooth vertical dew-point transition (eliminates flat rectangular cloud box at y=0.20)
+    float moistBand = 1.0 - smoothstep(0.11, 0.29, texCoord.y);
+    float dpDepression = mix(20.0, 3.0, moistBand);
+    water[TOTAL] = maxWater(max(realTemp - dpDepression, CtoK(-80.0)));
 
     water[CLOUD] = max(water[TOTAL] - maxWater(realTemp), 0.0); // calculate cloud water
   }
-  wall[VERT_DISTANCE] = 100;                                    // preset height above ground to prevent water being deleted in boundaryshader ln 250*`
+  wall[VERT_DISTANCE] = 100;                                    // preset height above ground to prevent water being deleted in boundaryshader
 }

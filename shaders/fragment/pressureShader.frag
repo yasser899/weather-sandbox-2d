@@ -23,7 +23,9 @@ void main()
 
   ivec2 wallX0Ym = texture(wallTex, texCoordX0Ym).xy;
   if (wallX0Ym[1] == 0 && wallX0Ym[0] == 1) { // cell below is land wall
-    base[3] -= baseX0Ym[3] - 1000.0;          // Snow melting cools air
+    if (baseX0Ym[3] > 500.0) {
+      base[3] -= clamp(baseX0Ym[3] - 1000.0, -25.0, 25.0); // Snow melting cools air (guards legacy 0.0 wall sentinels)
+    }
   }
 
   // if(wall[1] == 0) // if this is wall

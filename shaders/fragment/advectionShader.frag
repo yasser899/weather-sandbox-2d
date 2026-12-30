@@ -250,7 +250,7 @@ void main()
       vec4 waterX0Yp = texture(waterTex, texCoordX0Yp);
 
       float airC = KtoC(potentialToRealT(baseX0Yp[TEMPERATURE], texCoordX0Yp.y)); // air temperature above surface
-      float groundC = (water[GROUND_TEMP] > 100.0) ? KtoC(water[GROUND_TEMP]) : airC;
+      float groundC = (water[GROUND_TEMP] > 150.0 && water[GROUND_TEMP] < 400.0) ? KtoC(water[GROUND_TEMP]) : airC;
 
       // Gradual physically driven snow melting using both air temp, ground temp, and rain-on-snow
       float meltDrive = max(airC, 0.0) * 0.55 + max(groundC, 0.0) * 0.45;
@@ -263,7 +263,7 @@ void main()
           base[TEMPERATURE] += melting / snowMassToHeight * meltingHeat; // signal snow melting cooling to air in pressureShader
         }
         water[SOIL_MOISTURE] += melting;                                 // melting snow adds water to soil
-        if (water[GROUND_TEMP] > 100.0) {
+        if (water[GROUND_TEMP] > 150.0 && water[GROUND_TEMP] < 400.0) {
           water[GROUND_TEMP] = max(water[GROUND_TEMP] - melting * 0.015, CtoK(-60.0));
         }
         precipPhase[SURF_SLUSH] = clamp(precipPhase[SURF_SLUSH] + melting * 0.90, 0.0, 1.0);
@@ -316,7 +316,7 @@ void main()
     if (inBrush) {
       if (userInputType == 1) {                                              // temperature
         if (wall[DISTANCE] == 0 && wall[TYPE] != WALLTYPE_WATER) {
-          float curGT = (water[GROUND_TEMP] > 100.0) ? water[GROUND_TEMP] : potentialToRealT(getInitialT(int(texCoord.y * resolution.y)));
+          float curGT = (water[GROUND_TEMP] > 150.0 && water[GROUND_TEMP] < 400.0) ? water[GROUND_TEMP] : potentialToRealT(getInitialT(int(texCoord.y * resolution.y)));
           water[GROUND_TEMP] = clamp(curGT + userInputValues[BRUSH_INTENSITY] * 0.65, CtoK(-60.0), CtoK(65.0));
         } else {
           base[3] += userInputValues[BRUSH_INTENSITY];
@@ -361,9 +361,12 @@ void main()
           float newCloud = max(newTotal - sat, 0.0);
           water[CLOUD] = max(water[CLOUD], min(newCloud, max(water[CLOUD], cloudCeiling)));
         } else {
-          // Inverted: smoothly disperse clouds and dry vapor
-          water[CLOUD] = max(water[CLOUD] + amt * 8.0, 0.0);
-          water[TOTAL] = max(water[TOTAL] + amt * 8.0, 0.0);
+          // Inverted / Clear Clouds tool: smoothly disperse clouds, excess moisture, and active precipitation
+          float clearAmt = abs(amt) * 10.0;
+          water[CLOUD] = max(water[CLOUD] - clearAmt, 0.0);
+          water[TOTAL] = max(water[TOTAL] - clearAmt * 0.75, 0.0);
+          water[PRECIPITATION] = max(water[PRECIPITATION] - clearAmt * 0.85, 0.0);
+          precipPhase = max(precipPhase - vec4(clearAmt * 0.85), vec4(0.0));
         }
       } else if (userInputType >= 10) {               // wall
         if (userInputValues[BRUSH_INTENSITY] > 0.0) { // build wall if positive value else remove wall
@@ -422,7 +425,7 @@ void main()
           case 22:                                               // add vegetation
             if (wall[DISTANCE] == 0 && (wall[TYPE] == WALLTYPE_LAND || wall[TYPE] == WALLTYPE_FIRE || wall[TYPE] == WALLTYPE_URBAN || wall[TYPE] == WALLTYPE_INDUSTRIAL) &&
                 texture(wallTex, texCoordX0Yp)[DISTANCE] != 0) { // if land wall and no wall above
-              wall[VEGETATION] += 1;                             // add vegetation
+              wall[VEGETATION] = min(wall[VEGETATION] + 1, 127); // add vegetation (clamp to signed int8 max)
             }
             break;
           }
@@ -457,12 +460,13 @@ void main()
             } else if (userInputType == 20) {        // remove moisture
               water[SOIL_MOISTURE] = max(water[SOIL_MOISTURE] + userInputValues[BRUSH_INTENSITY] * 10.0, 0.0);
             } else if (userInputType == 21) {
-              water[SNOW] = max(water[SNOW] + userInputValues[BRUSH_INTENSITY] * 0.5, 0.0); // remove snow
-              precipPhase = max(precipPhase + vec4(vec3(userInputValues[BRUSH_INTENSITY] * 0.5), userInputValues[BRUSH_INTENSITY] * 0.25), vec4(0.0));
+              float rm = abs(userInputValues[BRUSH_INTENSITY]) * max(weight, 0.25) * 4.5;
+              water[SNOW] = max(water[SNOW] - rm * 12.0, 0.0); // remove snow cleanly
+              precipPhase = max(precipPhase - vec4(rm * 4.0, rm * 6.0, rm * 6.0, rm * 2.0), vec4(0.0));
             } else if (userInputType == 22) {
               wall[VEGETATION] = max(wall[VEGETATION] - 1, 0);       // remove vegetation
             } else if (texCoord.y > texelSize.y) {
-              wall[DISTANCE] = 255;                                  // remove wall
+              wall[DISTANCE] = 127;                                  // max valid signed int8 distance (255 wraps to -1 in RGBA8I)
               base[VX] = 0.0;                                        // reset all properties to prevent NaN bug
               base[VY] = 0.0;
               base[PRESSURE] = 0.0;

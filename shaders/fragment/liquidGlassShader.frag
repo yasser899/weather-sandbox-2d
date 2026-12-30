@@ -21,6 +21,7 @@ uniform vec4 u_panelStyle[12];
 
 uniform vec2 u_sunDir;
 uniform vec4 u_pointer; // (cssX, cssY_bottomUp, active [0..1], pressGlow [0..1])
+uniform float u_time;
 
 float sdRoundedBox(vec2 p, vec2 b, float r)
 {
@@ -154,36 +155,43 @@ void main()
     float innerGroove = exp(-abs(edgeDist - 2.2) * 0.95) * 0.14;
     glassCol *= (1.0 - innerGroove);
 
-    // Razor-thin architectural specular rim highlight (NO thick puffy white glow!)
+    // Razor-thin architectural specular rim highlight + subtle living optical caustic shimmer
     float NoV = clamp(N.z, 0.0, 1.0);
-    float fresnel = pow(1.0 - NoV, 3.4);
+    float fresnel = pow(1.0 - NoV, 3.0);
 
-    float spec1 = pow(max(dot(N, H1), 0.0), 76.0);
-    float spec2 = pow(max(dot(N, H2), 0.0), 58.0);
+    float spec1 = pow(max(dot(N, H1), 0.0), 68.0);
+    float spec2 = pow(max(dot(N, H2), 0.0), 50.0);
 
-    float hairline = smoothstep(1.65, 0.0, edgeDist);
+    float hairline = smoothstep(2.0, 0.0, edgeDist);
+    float innerRim = smoothstep(4.2, 1.4, edgeDist) * smoothstep(0.0, 1.2, edgeDist);
     float keyAlign = max(dot(grad, keyXY), 0.0);
     float bounceAlign = max(dot(grad, -keyXY), 0.0);
-    float directionalRim = hairline * (0.10 + 0.50 * pow(keyAlign, 1.7) + 0.22 * pow(bounceAlign, 2.2));
+    // Slow silky prism sheen traveling along the glass rim (gives genuine liquid feel)
+    float causticWave = 0.5 + 0.5 * sin(atan(rel.y, rel.x) * 2.0 + u_time * 0.65 + (rect.x + rect.y) * 0.01);
+    float causticSheen = innerRim * pow(causticWave, 3.0) * 0.24;
+    vec3 prismTint = mix(vec3(0.76, 0.90, 1.0), vec3(0.95, 0.84, 1.0), causticWave);
+    float directionalRim = hairline * (0.14 + 0.58 * pow(keyAlign, 1.55) + 0.26 * pow(bounceAlign, 2.0));
 
-    vec3 rimTint = mix(vec3(0.86, 0.93, 1.0), vec3(1.0, 0.99, 0.97), keyAlign);
-    vec3 specAccum = rimTint * (directionalRim + fresnel * 0.20 + spec1 * 0.32 + spec2 * 0.14) * style.z;
+    vec3 rimTint = mix(vec3(0.84, 0.93, 1.0), vec3(1.0, 0.995, 0.975), keyAlign);
+    vec3 specAccum = rimTint * (directionalRim + fresnel * 0.28 + spec1 * 0.38 + spec2 * 0.18) * style.z;
+    specAccum += prismTint * causticSheen * style.z;
 
     // Whisper-subtle upper-surface ambient skylight gradient
-    float topGrad = smoothstep(-rect.w * 0.2, rect.w, rel.y);
-    specAccum += vec3(0.86, 0.93, 1.0) * (0.022 * topGrad) * style.z;
+    float topGrad = smoothstep(-rect.w * 0.25, rect.w, rel.y);
+    specAccum += vec3(0.86, 0.94, 1.0) * (0.032 * topGrad) * style.z;
 
-    // Smooth, calm localized optical illumination under pointer/touch (no concentric water rings)
+    // Silky fluid lens glow + gentle meniscus ring under pointer/touch
     if (u_pointer.z > 0.01) {
       float pDist = length(p - u_pointer.xy);
-      float pGlow = exp(-pDist * 0.014) * u_pointer.z * (1.0 + 0.55 * u_pointer.w);
-      specAccum += vec3(0.90, 0.95, 1.0) * pGlow * (0.075 + 0.14 * hairline) * style.z;
+      float pGlow = exp(-pDist * 0.013) * u_pointer.z * (1.0 + 0.68 * u_pointer.w);
+      float pRing = exp(-abs(pDist - (24.0 + u_pointer.w * 28.0)) * 0.11) * u_pointer.w * 0.18;
+      specAccum += vec3(0.88, 0.95, 1.0) * (pGlow * (0.095 + 0.16 * hairline) + pRing) * style.z;
     }
 
     glassCol += specAccum;
 
     // Fine 1px refractive edge separation on bright clouds
-    float brightSep = smoothstep(1.4, 0.0, edgeDist) * smoothstep(0.55, 0.95, bgLuma) * 0.14;
+    float brightSep = smoothstep(1.5, 0.0, edgeDist) * smoothstep(0.55, 0.95, bgLuma) * 0.14;
     glassCol *= (1.0 - brightSep);
 
     col = mix(col, clamp(glassCol, 0.0, 1.0), cov);

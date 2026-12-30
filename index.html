@@ -11,7 +11,7 @@
     <script type="text/javascript" src="libraries/pako.min.js"></script>
     <script type="text/javascript" src="libraries/chart.js"></script>
     <script type="text/javascript" src="libraries/chartjs-adapter-date-fns.js"></script>
-    <script type="text/javascript" src="app.js?v=swarmfix8"></script>
+    <script type="text/javascript" src="app.js?v=physupg11"></script>
     <link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
     <style>
         :root {
@@ -699,18 +699,114 @@
 
         @keyframes lgDrawerReveal {
             0% {
-                opacity: 0;
-                transform: translateX(-50%) translateY(8px);
+                opacity: 0.35;
+                transform: translateX(-50%) translateY(8px) scale(0.988);
             }
             100% {
                 opacity: 1;
-                transform: translateX(-50%) translateY(0);
+                transform: translateX(-50%) translateY(0) scale(1);
             }
+        }
+
+        @keyframes lgDockRise {
+            0% {
+                opacity: 0.5;
+                transform: translateX(-50%) translateY(6px) scale(0.99);
+            }
+            100% {
+                opacity: 1;
+                transform: translateX(-50%) translateY(0) scale(1);
+            }
+        }
+
+        @keyframes lgCardRise {
+            0% {
+                opacity: 0;
+                transform: translateY(14px) scale(0.98);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes lgChipRise {
+            0% {
+                opacity: 0.6;
+                transform: translateY(4px) scale(0.975);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes lgSheenPulse {
+            0%, 100% {
+                box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.45), 0 0 0 0 rgba(125, 211, 252, 0.0);
+            }
+            50% {
+                box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.72), 0 0 14px 1px rgba(96, 165, 250, 0.24);
+            }
+        }
+
+        body {
+            transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        body.ws-fade-out {
+            opacity: 0 !important;
+            pointer-events: none !important;
         }
 
         body.liquid-glass {
             font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
             -webkit-font-smoothing: antialiased;
+        }
+
+        body.liquid-glass .sounding-container,
+        body.liquid-glass #downloadOptionsBar,
+        body.liquid-glass .controls,
+        body.liquid-glass .example-files,
+        body.liquid-glass #help,
+        body.liquid-glass .support {
+            animation: lgCardRise 0.52s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        body.liquid-glass .controls { animation-delay: 0.06s; }
+        body.liquid-glass .example-files { animation-delay: 0.12s; }
+        body.liquid-glass #help { animation-delay: 0.16s; }
+        body.liquid-glass .support { animation-delay: 0.20s; }
+
+        body.liquid-glass #mobileHud {
+            animation: lgDockRise 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        body.liquid-glass .hud-drawer.open .hud-chip {
+            animation: lgChipRise 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        body.liquid-glass .hud-drawer.open .hud-chip:nth-child(2n) { animation-delay: 0.008s; }
+        body.liquid-glass .hud-drawer.open .hud-chip:nth-child(3n) { animation-delay: 0.014s; }
+        body.liquid-glass .hud-drawer.open .hud-chip:nth-child(4n) { animation-delay: 0.02s; }
+
+        body.liquid-glass .dock-btn.active,
+        body.liquid-glass .hud-chip.active {
+            animation: lgSheenPulse 3.2s ease-in-out infinite;
+        }
+
+        body.liquid-glass #downloadOptionsBar a {
+            transition: transform 0.20s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease, box-shadow 0.20s ease;
+        }
+
+        body.liquid-glass #downloadOptionsBar a:hover {
+            transform: translateY(-2px) scale(1.02);
+            filter: brightness(1.12);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+        }
+
+        body.liquid-glass #downloadOptionsBar a:active {
+            transform: scale(0.97);
         }
 
         /* --- Intro Screen Optical SVG Refraction Glass --- */
@@ -892,7 +988,7 @@
         }
 
         body.liquid-glass .hud-drawer.open {
-            animation: lgDrawerReveal 0.18s cubic-bezier(0.22, 1, 0.36, 1) both;
+            animation: lgDrawerReveal 0.20s cubic-bezier(0.22, 1, 0.36, 1) both;
         }
 
         body.liquid-glass #setupBanner {
@@ -935,7 +1031,7 @@
 
         /* --- Clean Architectural Dock Items (NO clunky bubble-inside-bubble borders) --- */
         body.liquid-glass .dock-btn {
-            height: 40px;
+            height: 38px;
             border-radius: 999px;
             border: 1px solid transparent;
             background: transparent;
@@ -943,11 +1039,29 @@
             color: rgba(255, 255, 255, 0.94);
             font-weight: 600;
             text-shadow: 0 1px 2px rgba(0, 0, 0, 0.58);
-            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, border-color 0.16s ease;
+            transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease, border-color 0.18s ease;
         }
 
         body.liquid-glass .dock-btn.icon-only {
-            flex: 0 0 40px;
+            flex: 0 0 34px;
+            padding: 0;
+            font-size: 0.95rem;
+        }
+
+        @media (max-width: 440px) {
+            body.liquid-glass #mobileHud {
+                padding: 4px;
+                gap: 2px;
+                max-width: calc(100vw - 12px);
+            }
+            body.liquid-glass .dock-btn {
+                padding: 0 8px;
+                font-size: 0.78rem;
+            }
+            body.liquid-glass .dock-btn.icon-only {
+                flex: 0 0 31px;
+                font-size: 0.9rem;
+            }
         }
 
         body.liquid-glass .dock-btn:hover {
@@ -1310,18 +1424,18 @@
 
     <div id="IntroScreen">
 
-        <div id="downloadOptionsBar" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:10px auto 18px;padding:12px 16px;border-radius:18px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.22);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);max-width:780px;box-shadow:0 8px 32px rgba(0,0,0,0.25);">
+        <div id="downloadOptionsBar" style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;margin:8px auto 16px;padding:12px 14px;border-radius:18px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.22);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);max-width:780px;">
             <a href="https://yasser899.github.io/weather-sandbox-2d/" target="_blank" rel="noopener noreferrer"
-               style="display:inline-flex;align-items:center;gap:7px;padding:10px 18px;border-radius:12px;background:linear-gradient(135deg,rgba(56,189,248,0.38),rgba(37,99,235,0.38));border:1px solid rgba(125,211,252,0.5);color:#fff;text-decoration:none;font-weight:600;font-size:13.5px;letter-spacing:0.2px;">
-                Play in Browser
+               style="display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:12px;background:linear-gradient(135deg,rgba(56,189,248,0.34),rgba(37,99,235,0.34));border:1px solid rgba(125,211,252,0.45);color:#fff;text-decoration:none;font-weight:600;font-size:13.5px;">
+                🌐 Play in Browser
             </a>
-            <a href="https://github.com/yasser899/weather-sandbox-2d/raw/main/downloads/Weather-Sandbox-2D-Android.apk" target="_blank" rel="noopener noreferrer"
-               style="display:inline-flex;align-items:center;gap:7px;padding:10px 18px;border-radius:12px;background:linear-gradient(135deg,rgba(34,197,94,0.38),rgba(16,185,129,0.38));border:1px solid rgba(134,239,172,0.5);color:#fff;text-decoration:none;font-weight:600;font-size:13.5px;letter-spacing:0.2px;">
-                Download Android APK
+            <a href="https://github.com/yasser899/weather-sandbox-2d/releases/latest/download/Weather-Sandbox-2D-Android.apk" target="_blank" rel="noopener noreferrer"
+               style="display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:12px;background:linear-gradient(135deg,rgba(34,197,94,0.34),rgba(16,185,129,0.34));border:1px solid rgba(134,239,172,0.45);color:#fff;text-decoration:none;font-weight:600;font-size:13.5px;">
+                📱 Download APK
             </a>
-            <a href="https://github.com/yasser899/weather-sandbox-2d/raw/main/downloads/Weather-Sandbox-2D-PC.zip" target="_blank" rel="noopener noreferrer"
-               style="display:inline-flex;align-items:center;gap:7px;padding:10px 18px;border-radius:12px;background:linear-gradient(135deg,rgba(168,85,247,0.38),rgba(99,102,241,0.38));border:1px solid rgba(216,180,254,0.5);color:#fff;text-decoration:none;font-weight:600;font-size:13.5px;letter-spacing:0.2px;">
-                Download for PC
+            <a href="https://github.com/yasser899/weather-sandbox-2d/releases/latest/download/Weather-Sandbox-2D-PC.zip" target="_blank" rel="noopener noreferrer"
+               style="display:inline-flex;align-items:center;gap:6px;padding:9px 15px;border-radius:12px;background:linear-gradient(135deg,rgba(168,85,247,0.34),rgba(99,102,241,0.34));border:1px solid rgba(216,180,254,0.45);color:#fff;text-decoration:none;font-weight:600;font-size:13.5px;">
+                💻 Download PC
             </a>
         </div>
 
@@ -1660,6 +1774,7 @@
             <button class="hud-chip" data-tool="TOOL_TEMPERATURE" type="button">🌡️ Heat</button>
             <button class="hud-chip" data-tool="TOOL_COOL" type="button">🧊 Cool</button>
             <button class="hud-chip" data-tool="TOOL_CLOUD" type="button">☁️ Cloud</button>
+            <button class="hud-chip" data-tool="TOOL_CLEAR_CLOUD" type="button">🌤️ Clear Cloud</button>
             <button class="hud-chip" data-tool="TOOL_WATER" type="button">💧 Vapor</button>
             <button class="hud-chip" data-tool="TOOL_WIND" type="button">🌬️ Wind</button>
             <button class="hud-chip" data-tool="TOOL_SMOKE" type="button">💨 Smoke</button>
@@ -1669,11 +1784,13 @@
         <div class="drawer-section-label">Terrain &amp; Surface</div>
         <div class="hud-grid">
             <button class="hud-chip" data-tool="TOOL_WALL_LAND" type="button">⛰️ Land</button>
+            <button class="hud-chip" data-tool="TOOL_ERASE_LAND" type="button">⛏️ Lower Land</button>
             <button class="hud-chip" data-tool="TOOL_WALL_SEA" type="button">🌊 Sea</button>
             <button class="hud-chip" data-tool="TOOL_WALL_FIRE" type="button">🔥 Fire</button>
             <button class="hud-chip" data-tool="TOOL_WALL_MOIST" type="button">🌱 Moist</button>
             <button class="hud-chip" data-tool="TOOL_VEGETATION" type="button">🌲 Trees</button>
             <button class="hud-chip" data-tool="TOOL_WALL_SNOW" type="button">❄️ Snow</button>
+            <button class="hud-chip" data-tool="TOOL_CLEAR_SNOW" type="button">☀️ Clear Snow</button>
             <button class="hud-chip" data-tool="TOOL_WALL_URBAN" type="button">🏙️ Urban</button>
             <button class="hud-chip" data-tool="TOOL_WALL_RUNWAY" type="button">🛫 Runway</button>
             <button class="hud-chip" data-tool="TOOL_WALL_INDUSTRIAL" type="button">🏭 Industry</button>
@@ -1713,9 +1830,14 @@
             <button id="hudVecBtn" class="hud-chip" type="button">🧭 Vectors</button>
             <button id="hudStationsBtn" class="hud-chip active" type="button">📡 Stations</button>
             <button id="hudClearStationsBtn" class="hud-chip" type="button">🗑️ Clear Probes</button>
-            <button id="hudResetViewBtn" class="hud-chip" type="button">🔄 Reset</button>
+            <button id="hudResetViewBtn" class="hud-chip" type="button">🔄 Reset View</button>
             <button id="hudFullscreenBtn" class="hud-chip" type="button">⛶ Full</button>
             <button id="hudLiquidGlassBtn" class="hud-chip active" type="button">✨ Glass</button>
+        </div>
+        <div class="drawer-section-label">Stage Controls</div>
+        <div class="hud-row">
+            <button id="hudRestartDrawerBtn" class="hud-chip" type="button" style="flex:1;">↻ Restart Stage</button>
+            <button id="hudHomeDrawerBtn" class="hud-chip" type="button" style="flex:1;">⌂ Main Menu</button>
         </div>
     </div>
 
@@ -1726,6 +1848,8 @@
         <button id="hudToolsBtn" class="dock-btn" type="button">✋ Pan</button>
         <button id="hudViewBtn" class="dock-btn" type="button">🌤️ View</button>
         <button id="hudPlaneBtn" class="dock-btn icon-only" type="button" title="Flight Mode">✈️</button>
+        <button id="hudRestartBtn" class="dock-btn icon-only" type="button" title="Restart Stage">↻</button>
+        <button id="hudHomeBtn" class="dock-btn icon-only" type="button" title="Main Menu">⌂</button>
         <button id="hudGuiBtn" class="dock-btn icon-only" type="button" title="Advanced Settings">⚙️</button>
         <button id="hudHideBtn" class="dock-btn icon-only" type="button" title="Hide Controls">▼</button>
     </div>

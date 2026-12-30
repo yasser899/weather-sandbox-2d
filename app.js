@@ -87,7 +87,9 @@ async function getSoundingGraphImgUrl(url)
     const parser = new DOMParser();
     const doc = parser.parseFromString(html, 'text/html');
     const img = doc.querySelectorAll('img')[0];
-    return 'https://www.meteociel.fr/' + img.getAttribute('src');
+    if (!img) return null;
+    const src = img.getAttribute('src');
+    return src ? ('https://www.meteociel.fr/' + src) : null;
   } catch (error) {
     console.error('Error fetching the data:', error);
   }
@@ -110,6 +112,7 @@ async function scrapeTableData(url)
 
     rows.forEach(row => {
       const cells = row.querySelectorAll('td');
+      if (cells.length < 7) return;
 
       const rowData = {
         alt : parseFloat(cells[0].textContent),
@@ -144,10 +147,12 @@ async function loadSounding(stationID, timeStamp)
   const SoundingGraphImgUrl = await getSoundingGraphImgUrl(graphPageUrl);
 
   const soundingImgEl = document.getElementById('soundingPreview');
-  if (SoundingGraphImgUrl) {
-    soundingImgEl.src = SoundingGraphImgUrl;
-  } else {
-    soundingImgEl.removeAttribute('src');
+  if (soundingImgEl) {
+    if (SoundingGraphImgUrl) {
+      soundingImgEl.src = SoundingGraphImgUrl;
+    } else {
+      soundingImgEl.removeAttribute('src');
+    }
   }
 
   // console.log(graphPageUrl, SoundingGraphImgUrl, tablePageUrl);
@@ -281,6 +286,7 @@ function wireExampleSaveLinks()
           blob = await resp.blob();
         }
         const file = new File([ blob ], fileName, {type : 'application/octet-stream'});
+        try { sessionStorage.setItem('ws_last_sim', JSON.stringify({type : 'preset', href : href})); } catch (_) {}
         link.textContent = origText + ' (Starting...)';
         await loadData(file);
         link.textContent = origText;
@@ -384,12 +390,64 @@ function createStationSelect()
 }
 
 
+// Helper actions for Restart Stage & Return to Main Menu (smooth Liquid Glass fade transition)
+window.restartCurrentStage = function() {
+  window.__wsSkipUnloadConfirm = true;
+  try {
+    const raw = sessionStorage.getItem('ws_last_sim');
+    if (raw)
+      sessionStorage.setItem('ws_pending_restart', raw);
+    else
+      sessionStorage.setItem('ws_pending_restart', JSON.stringify({type : 'fresh'}));
+  } catch (_) {}
+  document.body?.classList.add('ws-fade-out');
+  setTimeout(() => { window.location.reload(); }, 180);
+};
+
+window.returnToMainMenu = function() {
+  window.__wsSkipUnloadConfirm = true;
+  try { sessionStorage.removeItem('ws_pending_restart'); } catch (_) {}
+  document.body?.classList.add('ws-fade-out');
+  setTimeout(() => { window.location.reload(); }, 180);
+};
+
 // Ensure the DOM is fully loaded before running the function
 document.addEventListener('DOMContentLoaded', () => {
   createPresetSelect();
   wireExampleSaveLinks();
   stationSelector = createStationSelect();
-  prepareSounding();
+  let _hasPendingRestart = false;
+  try { _hasPendingRestart = !!sessionStorage.getItem('ws_pending_restart'); } catch (_) {}
+  if (!_hasPendingRestart)
+    prepareSounding();
+
+  try {
+    const pending = sessionStorage.getItem('ws_pending_restart');
+    if (pending) {
+      sessionStorage.removeItem('ws_pending_restart');
+      const info = JSON.parse(pending);
+      setTimeout(() => {
+        if (info && info.type === 'preset' && info.href) {
+          const targetLink = Array.from(document.querySelectorAll('.example-files a[href$=".weathersandbox"]'))
+            .find((a) => a.getAttribute('href') === info.href);
+          if (targetLink) {
+            targetLink.click();
+            return;
+          }
+        } else if (info && info.type === 'fresh') {
+          if (info.rx && document.getElementById('simResSelX'))
+            document.getElementById('simResSelX').value = info.rx;
+          if (info.ry && document.getElementById('simResSelY'))
+            document.getElementById('simResSelY').value = info.ry;
+          if (info.h && document.getElementById('simHeightSel'))
+            document.getElementById('simHeightSel').value = info.h;
+          if (typeof updateSetupSliders === 'function')
+            updateSetupSliders();
+        }
+        loadData();
+      }, 60);
+    }
+  } catch (_) {}
 });
 
 
@@ -465,7 +523,7 @@ const guiControls_default = {
   showGraph : false,
   realDewPoint : false, // show real dew point in graph, instead of dew point with cloud water included
   enablePrecipitation : true,
-  showDrops : false,
+  showDrops : true,
   paused : false,
   IterPerFrame : 10,
   auto_IterPerFrame : true,
@@ -1437,7 +1495,7 @@ class Weatherstation
     if (waterTextureValues[0] > 1000.5 && waterTextureValues[0] < 1001.5) { // on land surface
       this.#soilMoisture = waterTextureValues[2];
       this.#snowHeight = waterTextureValues[3];
-      this.#groundTemp = (waterTextureValues[1] > 100.0) ? KtoC(waterTextureValues[1]) : this.#temperature;
+      this.#groundTemp = (waterTextureValues[1] > 150.0 && waterTextureValues[1] < 400.0) ? KtoC(waterTextureValues[1]) : this.#temperature;
       this.#surfGlaze = Math.max(0.0, phaseValues[0]);
       this.#surfHail = Math.max(0.0, phaseValues[2]);
 
@@ -1752,7 +1810,7 @@ class Weatherstation
         c.fillStyle = '#cbd5e1';
         c.font = '10px Arial';
         c.fillText('💧' + printSoilMoisture(this.#soilMoisture), 8, 62);
-      } else if (this.#waterTemperature > -1.0) {
+      } else if (this.#waterTemperature > -1.0 && this.#waterTemperature < 60.0) {
         c.fillStyle = '#60a5fa';
         c.font = '10px Arial';
         c.fillText('🌊' + printTemp(this.#waterTemperature), 8, 62);
@@ -1969,6 +2027,7 @@ async function loadData(overrideFile = null)
     sim_res_x = parseInt(document.getElementById('simResSelX').value);
     sim_res_y = parseInt(document.getElementById('simResSelY').value);
     sim_height = parseInt(document.getElementById('simHeightSel').value);
+    try { sessionStorage.setItem('ws_last_sim', JSON.stringify({type : 'fresh', rx : sim_res_x, ry : sim_res_y, h : sim_height})); } catch (_) {}
 
     NUM_DROPLETS = (sim_res_x * sim_res_y) / NUM_DROPLETS_DEVIDER;
     SETUP_MODE = true;
@@ -2341,100 +2400,153 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
 
   class JetEngineSoundGenerator
   {
-    constructor(ctx) { this.audioCtx = ctx; }
-
-    createSource(bufferSize)
-    {
-      const bufferSource = this.audioCtx.createBufferSource();
-      bufferSource.buffer = this.audioCtx.createBuffer(1, bufferSize, this.audioCtx.sampleRate);
-      return bufferSource;
+    constructor(ctx, outputNode) {
+      this.audioCtx = ctx;
+      this.outputNode = outputNode || ctx.destination;
+      this.started = false;
     }
 
-    createLowNoiseSource()
+    createNoiseBuffer(seconds, mode = 'pink')
     {
-      const bufferSize = 20 * this.audioCtx.sampleRate;
-      const bufferSource = this.createSource(bufferSize);
-      const data = bufferSource.buffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i += 2)
-        data[i] = Math.random() * 2 - 1;
-      for (let i = 1; i < bufferSize - 1; i += 2)   // Fill in the gaps
-        data[i] = (data[i - 1] + data[i + 1]) / 2.; // average of surrounding samples
-      return bufferSource;
+      const sr = this.audioCtx.sampleRate;
+      const len = Math.max(sr, Math.floor(seconds * sr));
+      const buf = this.audioCtx.createBuffer(2, len, sr);
+      for (let ch = 0; ch < 2; ch++) {
+        const d = buf.getChannelData(ch);
+        if (mode === 'brown') {
+          let last = 0.0;
+          for (let i = 0; i < len; i++) {
+            const w = Math.random() * 2.0 - 1.0;
+            last = (last + 0.02 * w) / 1.02;
+            d[i] = last * 3.4;
+          }
+        } else {
+          // Paul Kellet pink-noise filter (warm natural rushing air, zero harsh hiss)
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          for (let i = 0; i < len; i++) {
+            const w = Math.random() * 2.0 - 1.0;
+            b0 = 0.99886 * b0 + w * 0.0555179;
+            b1 = 0.99332 * b1 + w * 0.0750759;
+            b2 = 0.96900 * b2 + w * 0.1538520;
+            b3 = 0.86650 * b3 + w * 0.3104856;
+            b4 = 0.55000 * b4 + w * 0.5329522;
+            b5 = -0.7616 * b5 - w * 0.0168980;
+            d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+            b6 = w * 0.115926;
+          }
+        }
+        // Short seamless crossfade wrap
+        const fade = Math.min(2048, Math.floor(len * 0.05));
+        for (let i = 0; i < fade; i++) {
+          const t = i / fade;
+          d[i] = d[i] * t + d[len - fade + i] * (1.0 - t);
+        }
+      }
+      return buf;
     }
 
     start()
     {
-      // High-pitch turbine whine
-      this.lowWhine = this.audioCtx.createOscillator();
-      this.lowWhine.type = "sine";
-      this.lowWhineGain = this.audioCtx.createGain();
+      if (this.started)
+        return;
+      this.started = true;
+      const ctx = this.audioCtx;
 
-      this.highWhine = this.audioCtx.createOscillator();
-      this.highWhine.type = "sine";
-      this.highWhineGain = this.audioCtx.createGain();
+      // 1. Deep jet combustion rumble (brown noise -> warm lowpass)
+      this.rumbleSrc = ctx.createBufferSource();
+      this.rumbleSrc.buffer = this.createNoiseBuffer(8, 'brown');
+      this.rumbleSrc.loop = true;
+      this.rumbleFilter = ctx.createBiquadFilter();
+      this.rumbleFilter.type = 'lowpass';
+      this.rumbleFilter.frequency.value = 140;
+      this.rumbleFilter.Q.value = 0.7;
+      this.rumbleGain = ctx.createGain();
+      this.rumbleGain.gain.value = 0.0;
 
-      // low rumble noise
-      this.lowNoiseSource = this.createLowNoiseSource();
-      this.lowNoiseSource.loop = true;
-      this.lowNoiseFilter = this.audioCtx.createBiquadFilter();
-      this.lowNoiseFilter.type = "lowpass";
-      this.lowNoiseFilter.Q.value = 5.5;
-      this.lowNoiseGain = this.audioCtx.createGain();
+      // 2. Turbulent exhaust roar (pink noise -> gentle moving lowpass/shelf)
+      this.roarSrc = ctx.createBufferSource();
+      this.roarSrc.buffer = this.createNoiseBuffer(10, 'pink');
+      this.roarSrc.loop = true;
+      this.roarFilter = ctx.createBiquadFilter();
+      this.roarFilter.type = 'lowpass';
+      this.roarFilter.frequency.value = 420;
+      this.roarFilter.Q.value = 0.55;
+      this.roarGain = ctx.createGain();
+      this.roarGain.gain.value = 0.0;
 
-      // stereo pan
-      this.pan = this.audioCtx.createStereoPanner();
+      // 3. Soft bypass fan breath (band-limited airflow, NOT an 8-bit sine beep!)
+      this.fanSrc = ctx.createBufferSource();
+      this.fanSrc.buffer = this.createNoiseBuffer(7, 'pink');
+      this.fanSrc.loop = true;
+      this.fanFilter = ctx.createBiquadFilter();
+      this.fanFilter.type = 'bandpass';
+      this.fanFilter.frequency.value = 680;
+      this.fanFilter.Q.value = 2.6;
+      this.fanGain = ctx.createGain();
+      this.fanGain.gain.value = 0.0;
 
-      // Master mix
-      this.mix = this.audioCtx.createGain();
-      this.mix.gain.value = 0.;
+      // Soft analog-style saturation keeps loud flybys warm instead of clipping
+      this.shaper = ctx.createWaveShaper();
+      const curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const x = (i / 127.5) - 1.0;
+        curve[i] = Math.tanh(x * 1.45);
+      }
+      this.shaper.curve = curve;
 
-      // Connect graph
-      this.lowWhine.connect(this.lowWhineGain).connect(this.mix);
-      this.highWhine.connect(this.highWhineGain).connect(this.mix);
-      this.lowNoiseSource.connect(this.lowNoiseFilter).connect(this.lowNoiseGain).connect(this.mix);
-      this.mix.connect(this.pan).connect(this.audioCtx.destination);
+      this.pan = ctx.createStereoPanner();
+      this.mix = ctx.createGain();
+      this.mix.gain.value = 0.0;
 
-      // Start
-      this.lowWhine.start();
-      this.highWhine.start();
-      this.lowNoiseSource.start();
+      this.rumbleSrc.connect(this.rumbleFilter).connect(this.rumbleGain).connect(this.shaper);
+      this.roarSrc.connect(this.roarFilter).connect(this.roarGain).connect(this.shaper);
+      this.fanSrc.connect(this.fanFilter).connect(this.fanGain).connect(this.shaper);
+      this.shaper.connect(this.mix).connect(this.pan).connect(this.outputNode);
+
+      this.rumbleSrc.start();
+      this.roarSrc.start();
+      this.fanSrc.start();
     }
 
     update(N1, dist, horizontalAngle)
     {
-      const rpm = N1 * 7000;
-      const whineFreq = 100 + rpm * 1.0; // 300 + rpm * 0.8;
-      const noiseFreq = N1 * 600;        // 200 + N1 * 300;
+      if (!this.started)
+        return;
+      const t = this.audioCtx.currentTime;
+      const n = clamp(Number.isFinite(N1) ? N1 : 0, 0.0, 1.3);
+      const tau = 0.08;
 
-      this.lowWhine.frequency.value = whineFreq / 2.;
-      this.highWhine.frequency.value = whineFreq;
-      this.lowNoiseFilter.frequency.value = noiseFreq;
+      this.rumbleFilter.frequency.setTargetAtTime(95 + n * 240, t, tau);
+      this.roarFilter.frequency.setTargetAtTime(220 + n * 1600, t, tau);
+      this.fanFilter.frequency.setTargetAtTime(420 + n * 1550, t, tau);
 
-      const airVol = Math.sqrt(N1) * 3.;
-      const whineVol = Math.sqrt(Math.min(N1, 0.3)) * 0.005;
+      this.rumbleGain.gain.setTargetAtTime(Math.sqrt(n) * 0.95, t, tau);
+      this.roarGain.gain.setTargetAtTime(Math.pow(n, 0.85) * 0.58, t, tau);
+      this.fanGain.gain.setTargetAtTime(Math.min(n, 0.8) * 0.24, t, tau);
 
-      this.lowNoiseGain.gain.value = airVol;
-      this.lowWhineGain.gain.value = whineVol;
-      this.highWhineGain.gain.value = whineVol;
-
-      dist += 1.0; // prevent devide by 0
-
-      this.pan.pan.value = -horizontalAngle / 90.;
-      this.mix.gain.value = 170.0 / dist;
+      const safeDist = Math.max(dist + 40.0, 40.0);
+      const atten = clamp(160.0 / safeDist, 0.0, 1.0);
+      this.pan.pan.setTargetAtTime(clamp(-horizontalAngle / 90.0, -1.0, 1.0), t, tau);
+      this.mix.gain.setTargetAtTime(atten * 0.55, t, tau);
     }
 
     mute()
     {
-      if (this.mix)
-        this.mix.gain.value = 0.;
+      if (this.mix && this.audioCtx)
+        this.mix.gain.setTargetAtTime(0.0, this.audioCtx.currentTime, 0.06);
     }
 
     stop()
     {
-      this.mix.gain.value = 0;
-      this.lowWhine.stop();
-      this.highWhine.stop();
-      this.lowNoiseSource.stop();
+      if (!this.started)
+        return;
+      this.started = false;
+      try {
+        this.mix.gain.setTargetAtTime(0.0, this.audioCtx.currentTime, 0.04);
+        this.rumbleSrc.stop(this.audioCtx.currentTime + 0.1);
+        this.roarSrc.stop(this.audioCtx.currentTime + 0.1);
+        this.fanSrc.stop(this.audioCtx.currentTime + 0.1);
+      } catch (_) {}
     }
   }
 
@@ -2457,7 +2569,18 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     {
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       this.audioCtx = new AudioCtx();
-      this.jetEngineSound = new JetEngineSoundGenerator(this.audioCtx);
+      // Mastering dynamics compressor prevents harsh digital clipping during loud storms/thunder
+      this.masterComp = this.audioCtx.createDynamicsCompressor();
+      this.masterComp.threshold.value = -14;
+      this.masterComp.knee.value = 18;
+      this.masterComp.ratio.value = 4.0;
+      this.masterComp.attack.value = 0.012;
+      this.masterComp.release.value = 0.22;
+      this.masterGain = this.audioCtx.createGain();
+      this.masterGain.gain.value = 0.92;
+      this.masterComp.connect(this.masterGain).connect(this.audioCtx.destination);
+
+      this.jetEngineSound = new JetEngineSoundGenerator(this.audioCtx, this.masterComp);
       this._ambientFrameCounter = 0;
       this._wallBuf = new Int32Array(4 * 200);
       this._baseBuf = new Float32Array(4);
@@ -2465,6 +2588,15 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       this._wallPbo = new AsyncPboReader(4 * 200 * 4);
       this._basePbo = new AsyncPboReader(16);
       this._waterPbo = new AsyncPboReader(16);
+
+      // Tiny organic filtered glass-tap buffer (zero 8-bit sine beep!)
+      const tapLen = Math.floor(this.audioCtx.sampleRate * 0.022);
+      this._uiTapBuf = this.audioCtx.createBuffer(1, tapLen, this.audioCtx.sampleRate);
+      const tapData = this._uiTapBuf.getChannelData(0);
+      for (let i = 0; i < tapLen; i++) {
+        const env = Math.exp(-i / (tapLen * 0.22));
+        tapData[i] = (Math.random() * 2.0 - 1.0) * env;
+      }
 
       const resumeAudio = () => {
         if (this.audioCtx && this.audioCtx.state === 'suspended') {
@@ -2476,7 +2608,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       window.addEventListener('mousedown', resumeAudio, {passive : true});
       window.addEventListener('keydown', resumeAudio, {passive : true});
 
-      // load sound files asynchronously
+      // load real field-recorded sound files asynchronously
       this.loadThunderSounds('cc', 13).then(buffers => { this.thunderCCSounds = buffers; }).catch(() => {});
       this.loadThunderSounds('cg', 13).then(buffers => { this.thunderCGSounds = buffers; }).catch(() => {});
 
@@ -2485,6 +2617,25 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       this.loadSound('beach.mp3').then(buffer => { this.beach_sound = this.playLoop(buffer, 0.0); }).catch(() => {});
       this.loadSound('rain.m4a').then(buffer => { this.rain_sound = this.playLoop(buffer, 0.0); }).catch(() => {});
       this.loadSound('wind.m4a').then(buffer => { this.wind_sound = this.playLoop(buffer, 0.0); }).catch(() => {});
+    }
+
+    playUiTick(pitch = 1.0)
+    {
+      if (!this.audioCtx || this.audioCtx.state !== 'running' || !this._uiTapBuf)
+        return;
+      if (typeof guiControls !== 'undefined' && guiControls && !guiControls.sound)
+        return;
+      const src = this.audioCtx.createBufferSource();
+      src.buffer = this._uiTapBuf;
+      src.playbackRate.value = clamp(pitch, 0.7, 1.4);
+      const bp = this.audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1800 * pitch;
+      bp.Q.value = 1.4;
+      const g = this.audioCtx.createGain();
+      g.gain.value = 0.045;
+      src.connect(bp).connect(g).connect(this.masterComp);
+      src.start();
     }
 
     async loadSound(url)
@@ -2518,12 +2669,10 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
 
       let leftRightBalance = -vecStrikeToCam.angle();
 
-      // console.log(camDistFromSim, camHorDistFromStrike, distance, leftRightBalance);
-
       // Speed of sound ≈ 343 m/s
       let soundDelay = distance / 343;                                            // in seconds
 
-      let simTimeMult = timePerIteration * guiControls.IterPerFrame * Math.max(FPS, 1) * 3600; // how much faster sime time is than real time
+      let simTimeMult = timePerIteration * guiControls.IterPerFrame * Math.max(FPS, 1) * 3600;
 
       soundDelay /= Math.max(simTimeMult, 0.001);
 
@@ -2531,21 +2680,27 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       if (!soundArray || soundArray.length === 0)
         return;
       let randomThunderSound = soundArray[Math.floor(Math.random() * soundArray.length)];
-      this.playOnce(randomThunderSound, intensity / Math.max(distance * 0.001, 0.1), leftRightBalance, soundDelay);
+      // Physical atmospheric air absorption: distant thunder rolls deep low-frequency, close cracks stay crisp
+      const airCutoffHz = clamp(14000 / (1.0 + Math.pow(distance * 0.00028, 1.35)), 900, 14000);
+      this.playOnce(randomThunderSound, intensity / Math.max(distance * 0.001, 0.12), leftRightBalance, soundDelay, airCutoffHz);
     }
 
-    playOnce(buffer, volume = 1, leftRightBalance = 0, delay = 0)
+    playOnce(buffer, volume = 1, leftRightBalance = 0, delay = 0, lowpassHz = 16000)
     {
       if (!buffer || !this.audioCtx || this.audioCtx.state === 'suspended')
         return;
       const src = this.audioCtx.createBufferSource();
+      const filter = this.audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = clamp(lowpassHz, 400, 18000);
+      filter.Q.value = 0.6;
       const gain = this.audioCtx.createGain();
       const pan = this.audioCtx.createStereoPanner();
       src.buffer = buffer;
       src.loop = false;
-      gain.gain.value = Number.isFinite(volume) ? clamp(volume, 0, 2) : 0;
+      gain.gain.value = Number.isFinite(volume) ? clamp(volume, 0, 1.8) : 0;
       pan.pan.value = clamp(Number.isFinite(leftRightBalance) ? leftRightBalance : 0, -1., 1.);
-      src.connect(gain).connect(pan).connect(this.audioCtx.destination);
+      src.connect(filter).connect(gain).connect(pan).connect(this.masterComp);
       src.start(this.audioCtx.currentTime + Math.max(0, delay));
     }
 
@@ -2560,7 +2715,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       src.loop = true;
       gain.gain.value = volume;
       pan.pan.value = clamp(leftRightBalance, -1., 1.);
-      src.connect(gain).connect(pan).connect(this.audioCtx.destination);
+      src.connect(gain).connect(pan).connect(this.masterComp);
       src.start();
       return {gain : gain.gain, pan : pan.pan};
     }
@@ -2699,11 +2854,14 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
 
     setSoundGainAndPan(sound, gain, pan = 0.0)
     {
-      if (!sound)
+      if (!sound || !this.audioCtx)
         return;
 
-      sound.gain.value = Number.isFinite(gain) ? gain : 0;
-      sound.pan.value = Number.isFinite(pan) ? pan : 0;
+      const t = this.audioCtx.currentTime;
+      const g = Number.isFinite(gain) ? clamp(gain, 0.0, 2.0) : 0.0;
+      const p = Number.isFinite(pan) ? clamp(pan, -1.0, 1.0) : 0.0;
+      sound.gain.setTargetAtTime(g, t, 0.14);
+      sound.pan.setTargetAtTime(p, t, 0.14);
     }
 
     mute()
@@ -4239,6 +4397,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     guiControls = JSON.parse(strGuiControls); // load settings object
 
     guiControls.tool = 'TOOL_NONE';
+    guiControls.showDrops = true;
 
     cam.wrapHorizontally = guiControls.wrapHorizontally;
     cam.smooth = guiControls.SmoothCam;
@@ -4256,6 +4415,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     }
     // add functions to guicontrols object
     guiControls.download = function() { prepareDownload(); };
+    guiControls.restartStage = function() { if (typeof window.restartCurrentStage === 'function') window.restartCurrentStage(); };
+    guiControls.mainMenu = function() { if (typeof window.returnToMainMenu === 'function') window.returnToMainMenu(); };
 
     guiControls.resetSettings = function() {
       if (confirm('Are you sure you want to reset all settings to default?')) {
@@ -4346,8 +4507,10 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
         'Temperature' : 'TOOL_TEMPERATURE',
         'Cool Air' : 'TOOL_COOL',
         'Cloud / Steam' : 'TOOL_CLOUD',
+        'Clear Clouds' : 'TOOL_CLEAR_CLOUD',
         'Water Vapor / Cloud' : 'TOOL_WATER',
         'Land' : 'TOOL_WALL_LAND',
+        'Lower Terrain' : 'TOOL_ERASE_LAND',
         'Lake / Sea' : 'TOOL_WALL_SEA',
         'Urban' : 'TOOL_WALL_URBAN',
         'Runway' : 'TOOL_WALL_RUNWAY',
@@ -4357,6 +4520,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
         'Soil Moisture' : 'TOOL_WALL_MOIST',
         'Vegetation' : 'TOOL_VEGETATION',
         'Snow' : 'TOOL_WALL_SNOW',
+        'Clear Snow' : 'TOOL_CLEAR_SNOW',
         'Wind' : 'TOOL_WIND',
         'Weather Station' : 'TOOL_STATION',
         'Remove Weather Station' : 'TOOL_ERASE_STATION',
@@ -4701,6 +4865,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
 
     datGui.add(guiControls, 'paused').onChange(handlePause).name('Paused').listen();
     datGui.add(guiControls, 'download').name('Save Simulation to File');
+    datGui.add(guiControls, 'restartStage').name('Restart Stage');
+    datGui.add(guiControls, 'mainMenu').name('Main Menu');
 
     const compactUi = isMobileDevice || window.innerWidth <= 960;
     datGui.width = compactUi ? Math.min(300, Math.floor(window.innerWidth * 0.82)) : 400;
@@ -4729,7 +4895,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     } else {
       if (setupBanner)
         setupBanner.style.display = 'none';
-      if (isMobileDevice) {
+      if (isMobileDevice || window.innerWidth <= 960) {
         if (mobileHud)
           mobileHud.style.display = 'flex';
         if (mobileHudToggle)
@@ -4759,6 +4925,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     if (hudViewBtn)
       hudViewBtn.classList.remove('active');
     document.body.classList.remove('hud-drawer-open');
+    if (typeof markGlassLayoutDirty === 'function') markGlassLayoutDirty(360);
   }
 
   function setupMobileHud()
@@ -4850,6 +5017,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
           toolsDrawer.classList.add('open');
           hudToolsBtn.classList.add('active');
           document.body.classList.add('hud-drawer-open');
+          if (typeof markGlassLayoutDirty === 'function') markGlassLayoutDirty(420);
         }
       };
     }
@@ -4864,6 +5032,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
           viewDrawer.classList.add('open');
           hudViewBtn.classList.add('active');
           document.body.classList.add('hud-drawer-open');
+          if (typeof markGlassLayoutDirty === 'function') markGlassLayoutDirty(420);
         }
       };
     }
@@ -5036,6 +5205,35 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
         window.setLiquidGlassEnabled(!window.isLiquidGlassEnabled());
       };
     }
+
+    const hudRestartBtn = document.getElementById('hudRestartBtn');
+    const hudRestartDrawerBtn = document.getElementById('hudRestartDrawerBtn');
+    const handleRestartStage = () => {
+      closeHudDrawers();
+      soundSystem?.playUiTick(0.92);
+      setTimeout(() => { window.restartCurrentStage?.(); }, 45);
+    };
+    if (hudRestartBtn) hudRestartBtn.onclick = handleRestartStage;
+    if (hudRestartDrawerBtn) hudRestartDrawerBtn.onclick = handleRestartStage;
+
+    const hudHomeBtn = document.getElementById('hudHomeBtn');
+    const hudHomeDrawerBtn = document.getElementById('hudHomeDrawerBtn');
+    const handleReturnMenu = () => {
+      closeHudDrawers();
+      soundSystem?.playUiTick(0.82);
+      setTimeout(() => { window.returnToMainMenu?.(); }, 45);
+    };
+    if (hudHomeBtn) hudHomeBtn.onclick = handleReturnMenu;
+    if (hudHomeDrawerBtn) hudHomeDrawerBtn.onclick = handleReturnMenu;
+
+    // Subtle organic tactile sound feedback for HUD buttons (zero 8-bit beeps)
+    document.querySelectorAll('#mobileHud .dock-btn, #hudToolsDrawer .hud-chip, #hudViewDrawer .hud-chip, .drawer-close').forEach((btn) => {
+      if (btn.id === 'hudRestartBtn' || btn.id === 'hudRestartDrawerBtn' || btn.id === 'hudHomeBtn' || btn.id === 'hudHomeDrawerBtn') return;
+      btn.addEventListener('click', () => {
+        const pitch = btn.classList.contains('drawer-close') ? 0.84 : (btn.hasAttribute('data-tool') ? 1.08 : 1.0);
+        soundSystem?.playUiTick(pitch);
+      }, {passive : true});
+    });
 
     const _lastHud = {
       tool : null,
@@ -5652,6 +5850,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   // EVENT LISTENERS
 
   addEventListener('beforeunload', (event) => {
+    if (window.__wsSkipUnloadConfirm) return;
     if (new Date() - lastSaveTime > 120000) { // more than 120 seconds
       event.preventDefault();
       // custom message not showing for some reason
@@ -6550,8 +6749,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     const arr = new Float32Array(NUM_DROPLETS * 5);
     // generate inactive droplets with random values to be used as seeds for random spawning
     for (var i = 0, o = 0; i < NUM_DROPLETS; i++, o += 5) {
-      arr[o]     = Math.random();         // X
-      arr[o + 1] = Math.random();         // Y
+      arr[o]     = Math.random() * 2.0 - 1.0; // X
+      arr[o + 1] = Math.random() * 2.0 - 1.0; // Y
       arr[o + 2] = -10.0 + Math.random(); // water negative to disable
       arr[o + 3] = Math.random();         // ice
       arr[o + 4] = Math.random();         // density
@@ -6843,52 +7042,55 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, sim_res_x, sim_res_y, 0, gl.RGBA, gl.FLOAT, initialBaseTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    //	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
 
     gl.bindTexture(gl.TEXTURE_2D, baseTexture_1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, sim_res_x, sim_res_y, 0, gl.RGBA, gl.FLOAT, initialBaseTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    //	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
 
     gl.bindTexture(gl.TEXTURE_2D, waterTexture_0);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, sim_res_x, sim_res_y, 0, gl.RGBA, gl.FLOAT, initialWaterTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    //	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
 
     gl.bindTexture(gl.TEXTURE_2D, waterTexture_1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, sim_res_x, sim_res_y, 0, gl.RGBA, gl.FLOAT, initialWaterTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    //	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
 
     gl.bindTexture(gl.TEXTURE_2D, wallTexture_0);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8I, sim_res_x, sim_res_y, 0, gl.RGBA_INTEGER, gl.BYTE, initialWallTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    //  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
 
     gl.bindTexture(gl.TEXTURE_2D, wallTexture_1);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8I, sim_res_x, sim_res_y, 0, gl.RGBA_INTEGER, gl.BYTE, initialWallTex);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    // gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
+    const _zeroPhase = new Float32Array(sim_res_x * sim_res_y * 4);
     gl.bindTexture(gl.TEXTURE_2D, precipPhaseTexture_0);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, sim_res_x, sim_res_y, 0, gl.RGBA, gl.FLOAT, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, sim_res_x, sim_res_y, 0, gl.RGBA, gl.FLOAT, _zeroPhase);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
     gl.bindTexture(gl.TEXTURE_2D, precipPhaseTexture_1);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, sim_res_x, sim_res_y, 0, gl.RGBA, gl.FLOAT, null);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, sim_res_x, sim_res_y, 0, gl.RGBA, gl.FLOAT, _zeroPhase);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
     lastSaveTime = new Date();
   }
@@ -6918,19 +7120,25 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, sim_res_x, sim_res_y, 0, gl.RED, gl.FLOAT, null);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, curlFrameBuff);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, curlTexture,
                           0); // attach the texture as the first color attachment
+  gl.clearColor(0.0, 0.0, 0.0, 0.0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
 
 
   gl.bindTexture(gl.TEXTURE_2D, vortForceTexture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, sim_res_x, sim_res_y, 0, gl.RG, gl.FLOAT, null);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, vortForceFrameBuff);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, vortForceTexture, 0);
+  gl.clearColor(0.0, 0.0, 0.0, 0.0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
 
   gl.bindTexture(gl.TEXTURE_2D, lightTexture_0);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, sim_res_x, sim_res_y, 0, gl.RGBA, gl.FLOAT,
@@ -6943,6 +7151,9 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   gl.bindFramebuffer(gl.FRAMEBUFFER, lightFrameBuff_0);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, lightTexture_0, 0);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, emittedLightFBO.texture, 0);
+  gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1 ]);
+  gl.clearColor(0.0, 0.0, 0.0, 0.0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
 
 
   gl.bindTexture(gl.TEXTURE_2D, lightTexture_1);
@@ -6954,6 +7165,9 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   gl.bindFramebuffer(gl.FRAMEBUFFER, lightFrameBuff_1);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, lightTexture_1, 0);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, emittedLightFBO.texture, 0);
+  gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1 ]);
+  gl.clearColor(0.0, 0.0, 0.0, 0.0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
 
 
   const precipFeedbackInternalFmt = extFloatBlend ? gl.RGBA32F : gl.RGBA16F;
@@ -6963,21 +7177,27 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   gl.texImage2D(gl.TEXTURE_2D, 0, precipFeedbackInternalFmt, sim_res_x, sim_res_y, 0, gl.RGBA, precipFeedbackType, null);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
   gl.bindTexture(gl.TEXTURE_2D, precipitationDepositionTexture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, sim_res_x, sim_res_y, 0, gl.RGBA, gl.HALF_FLOAT, null);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
   gl.bindTexture(gl.TEXTURE_2D, precipTypeFeedbackTexture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, sim_res_x, sim_res_y, 0, gl.RGBA, gl.HALF_FLOAT, null);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
   gl.bindFramebuffer(gl.FRAMEBUFFER, precipitationFeedbackFrameBuff);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, precipitationFeedbackTexture, 0);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, precipitationDepositionTexture, 0);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT2, gl.TEXTURE_2D, precipTypeFeedbackTexture, 0);
+  gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2 ]);
+  gl.clearColor(0.0, 0.0, 0.0, 0.0);
+  gl.clear(gl.COLOR_BUFFER_BIT);
 
   let precipFeedbackReadType = precipFeedbackType;
   let precipFeedbackReadIsFloat = !!extFloatBlend;
@@ -6996,7 +7216,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   const precipFeedbackReadBytes = precipFeedbackReadIsFloat ? 16 : 8;
 
   gl.bindTexture(gl.TEXTURE_2D, lightningDataTexture);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, null);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array([0.0, 0.0, -999.0, 0.0]));
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
 
@@ -7281,12 +7501,15 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
 
   gl.useProgram(precipDisplayProgram);
   gl.uniform2f(gl.getUniformLocation(precipDisplayProgram, 'texelSize'), texelSizeX, texelSizeY);
+  gl.uniform2f(gl.getUniformLocation(precipDisplayProgram, 'resolution'), sim_res_x, sim_res_y);
   gl.uniform1i(gl.getUniformLocation(precipDisplayProgram, 'baseTex'), 0);
   gl.uniform1i(gl.getUniformLocation(precipDisplayProgram, 'waterTex'), 1);
   gl.uniform1i(gl.getUniformLocation(precipDisplayProgram, 'wallTex'), 2);
   gl.uniform1i(gl.getUniformLocation(precipDisplayProgram, 'lightTex'), 3);
   gl.uniform1f(gl.getUniformLocation(precipDisplayProgram, 'dryLapse'), dryLapse);
   gl.uniform1f(gl.getUniformLocation(precipDisplayProgram, 'minShadowLight'), minShadowLight);
+  gl.uniform1f(gl.getUniformLocation(precipDisplayProgram, 'fallSpeed'), guiControls.fallSpeed);
+  gl.uniform1f(gl.getUniformLocation(precipDisplayProgram, 'wrapX'), guiControls.wrapHorizontally ? 1.0 : 0.0);
 
   gl.useProgram(skyBackgroundDisplayProgram);
   gl.uniform2f(gl.getUniformLocation(skyBackgroundDisplayProgram, 'resolution'), sim_res_x, sim_res_y);
@@ -7373,6 +7596,20 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuff_1);
     gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3 ]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    // Seed clear-sky sunlight so frame 1 is immediately lit without black startup flash
+    const initSunAngle = (guiControls && Number.isFinite(guiControls.sunAngle)) ? guiControls.sunAngle : 56.0;
+    const initSunMult = (guiControls && Number.isFinite(guiControls.sunIntensity)) ? guiControls.sunIntensity : 1.0;
+    const initSun = initSunMult * Math.pow(Math.max(Math.sin((180.0 - initSunAngle) * degToRad), 0.0), 0.1) * 1300.0;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, lightFrameBuff_0);
+    gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.NONE ]);
+    gl.clearColor(initSun, 0.0, 0.0, 0.0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, lightFrameBuff_1);
+    gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.NONE ]);
+    gl.clearColor(initSun, 0.0, 0.0, 0.0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.clearColor(0.0, 0.0, 0.0, 0.0);
   }
 
 
@@ -7430,6 +7667,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   const uLoc_pdisp_iterNum = gl.getUniformLocation(precipDisplayProgram, 'iterNum');
   const uLoc_pdisp_minShadowLight = gl.getUniformLocation(precipDisplayProgram, 'minShadowLight');
   const uLoc_pdisp_dpr = gl.getUniformLocation(precipDisplayProgram, 'dpr');
+  const uLoc_pdisp_fallSpeed = gl.getUniformLocation(precipDisplayProgram, 'fallSpeed');
+  const uLoc_pdisp_wrapX = gl.getUniformLocation(precipDisplayProgram, 'wrapX');
 
   const uLoc_temp_aspectRatios = gl.getUniformLocation(temperatureDisplayProgram, 'aspectRatios');
   const uLoc_temp_view = gl.getUniformLocation(temperatureDisplayProgram, 'view');
@@ -7497,6 +7736,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   const uLoc_lg_panelStyle = gl.getUniformLocation(liquidGlassProgram, 'u_panelStyle');
   const uLoc_lg_sunDir = gl.getUniformLocation(liquidGlassProgram, 'u_sunDir');
   const uLoc_lg_pointer = gl.getUniformLocation(liquidGlassProgram, 'u_pointer');
+  const uLoc_lg_time = gl.getUniformLocation(liquidGlassProgram, 'u_time');
 
   gl.useProgram(liquidGlassProgram);
   gl.uniform1i(uLoc_lg_sceneTex, 0);
@@ -7586,7 +7826,9 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   }, {passive : true});
   document.addEventListener('keydown', function() { markGlassLayoutDirty(260); }, {passive : true});
   document.addEventListener('transitionstart', function() { markGlassLayoutDirty(360); }, {passive : true});
-  document.addEventListener('transitionend', function() { markGlassLayoutDirty(60); }, {passive : true});
+  document.addEventListener('transitionend', function() { markGlassLayoutDirty(80); }, {passive : true});
+  document.addEventListener('animationstart', function() { markGlassLayoutDirty(420); }, {passive : true});
+  document.addEventListener('animationend', function() { markGlassLayoutDirty(80); }, {passive : true});
   window.addEventListener('resize', function() { markGlassLayoutDirty(200); }, {passive : true});
   document.addEventListener('pointercancel', function() { lgPointerTargetActive = 0.0; lgPressTarget = 0.0; }, {passive : true});
   document.addEventListener('pointerleave', function() { lgPointerTargetActive = 0.0; lgPressTarget = 0.0; }, {passive : true});
@@ -7843,8 +8085,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     drawScissoredQuad(lgBlurBoxes3, cssW, cssH, glassBlurFBO_A.width, glassBlurFBO_A.height);
 
     // Smooth critically-damped pointer illumination
-    lgPointerActive += (lgPointerTargetActive - lgPointerActive) * 0.14;
-    lgPressGlow += (lgPressTarget - lgPressGlow) * 0.18;
+    lgPointerActive += (lgPointerTargetActive - lgPointerActive) * 0.16;
+    lgPressGlow += (lgPressTarget - lgPressGlow) * 0.22;
 
     // Live simulation sun direction for dynamic Fresnel/specular reflection
     const sunRad = (guiControls ? (180.0 - guiControls.sunAngle) : 60.0) * degToRad;
@@ -7869,6 +8111,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     gl.uniform4fv(uLoc_lg_panelStyle, lgStyleBuf);
     gl.uniform2f(uLoc_lg_sunDir, sunDirX, sunDirY);
     gl.uniform4f(uLoc_lg_pointer, lgPointerX, lgPointerY, lgPointerActive, lgPressGlow);
+    gl.uniform1f(uLoc_lg_time, performance.now() * 0.001);
 
     drawScissoredQuad(lgGlassBoxes, cssW, cssH, canvas.width, canvas.height);
 
@@ -7954,19 +8197,22 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       const brushActive = leftMousePressed || pendingBrushTap;
       pendingBrushTap = false;
       if (brushActive) {
-        let toolDefaultInvert = false;
+        let customInvertMult = 1.0;
         if (guiControls.tool == 'TOOL_NONE')
           inputType = 0; // only flashlight on
         else if (guiControls.tool == 'TOOL_TEMPERATURE')
           inputType = 1;
         else if (guiControls.tool == 'TOOL_COOL') {
           inputType = 1;
-          toolDefaultInvert = true;
+          customInvertMult = -5.0;
         } else if (guiControls.tool == 'TOOL_WATER')
           inputType = 2;
         else if (guiControls.tool == 'TOOL_CLOUD')
           inputType = 5;
-        else if (guiControls.tool == 'TOOL_SMOKE')
+        else if (guiControls.tool == 'TOOL_CLEAR_CLOUD') {
+          inputType = 5;
+          customInvertMult = -1.8;
+        } else if (guiControls.tool == 'TOOL_SMOKE')
           inputType = 3;
         else if (guiControls.tool == 'TOOL_WIND')
           inputType = 4;
@@ -7974,7 +8220,10 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
           inputType = 10;
         else if (guiControls.tool == 'TOOL_WALL_LAND')
           inputType = 11;
-        else if (guiControls.tool == 'TOOL_WALL_SEA')
+        else if (guiControls.tool == 'TOOL_ERASE_LAND') {
+          inputType = 11;
+          customInvertMult = -1.0;
+        } else if (guiControls.tool == 'TOOL_WALL_SEA')
           inputType = 12;
         else if (guiControls.tool == 'TOOL_WALL_FIRE')
           inputType = 13;
@@ -7990,7 +8239,10 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
           inputType = 20;
         else if (guiControls.tool == 'TOOL_WALL_SNOW')
           inputType = 21;
-        else if (guiControls.tool == 'TOOL_VEGETATION')
+        else if (guiControls.tool == 'TOOL_CLEAR_SNOW') {
+          inputType = 21;
+          customInvertMult = -1.8;
+        } else if (guiControls.tool == 'TOOL_VEGETATION')
           inputType = 22;
 
         var intensity = guiControls.brushIntensity;
@@ -8000,8 +8252,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
           intensity *= 2.0;
         }
 
-        if (toolDefaultInvert) {
-          intensity *= -5.0;
+        if (customInvertMult !== 1.0) {
+          intensity *= customInvertMult;
         }
 
         if (ctrlPressed || touchInvertActive || penBarrelInverted) {
@@ -8222,6 +8474,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
             if (guiControls.enablePrecipitation) {
               gl.bindFramebuffer(gl.FRAMEBUFFER, precipitationFeedbackFrameBuff);
               gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2 ]);
+              gl.clearColor(0.0, 0.0, 0.0, 0.0);
               gl.clear(gl.COLOR_BUFFER_BIT); // clear precipitation feedback + deposition + phase
 
               gl.useProgram(precipitationProgram);
@@ -8622,8 +8875,10 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
         gl.uniform1f(uLoc_pdisp_iterNum, iterNum);
         gl.uniform1f(uLoc_pdisp_minShadowLight, minShadowLight);
         gl.uniform1f(uLoc_pdisp_dpr, canvasDpr);
+        gl.uniform1f(uLoc_pdisp_fallSpeed, guiControls.fallSpeed);
+        gl.uniform1f(uLoc_pdisp_wrapX, guiControls.wrapHorizontally ? 1.0 : 0.0);
         gl.bindVertexArray(destVAO || precipitationVao_0);
-        gl.drawArrays(gl.POINTS, 0, NUM_DROPLETS);
+        gl.drawArraysInstanced(gl.POINTS, 0, NUM_DROPLETS, guiControls.wrapHorizontally ? 3 : 1);
         gl.bindVertexArray(fluidVao); // set screenfilling rect again
         gl.disable(gl.BLEND);
       }

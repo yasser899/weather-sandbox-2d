@@ -89,7 +89,7 @@ void main()
 
   bool nextToWall = false;
 
-  wall[VERT_DISTANCE] = wallX0Ym[VERT_DISTANCE] + 1; // height above ground is counted
+  wall[VERT_DISTANCE] = clamp(wallX0Ym[VERT_DISTANCE] + 1, -127, 127); // height above ground (safe signed int8 range)
 
   if (wall[DISTANCE] != 0) {                         // is fluid, not wall
 
@@ -256,28 +256,22 @@ void main()
 
     if (!nextToWall) { // not next to wall
 
-      // find nearest wall
-      int nearest = 255;
-      // int nearestType = 0; // not used, type is only extended vertically now
-      if (wallX0Ym[DISTANCE] < nearest) {
+      // find nearest wall (strictly signed int8 safe [0..127] — prevents 127+1 wrapping to -128 -> 0 phantom mid-air wall!)
+      int nearest = 126;
+      if (wallX0Ym[DISTANCE] >= 0 && wallX0Ym[DISTANCE] < nearest) {
         nearest = wallX0Ym[DISTANCE];
-        //   nearestType = wallX0Ym[TYPE];
       }
-      if (wallX0Yp[DISTANCE] < nearest) {
+      if (wallX0Yp[DISTANCE] >= 0 && wallX0Yp[DISTANCE] < nearest) {
         nearest = wallX0Yp[DISTANCE];
-        //  nearestType = wallX0Yp[TYPE];
       }
-      if (wallXmY0[DISTANCE] < nearest) {
+      if (wallXmY0[DISTANCE] >= 0 && wallXmY0[DISTANCE] < nearest) {
         nearest = wallXmY0[DISTANCE];
-        //  nearestType = wallXmY0[TYPE];
       }
-      if (wallXpY0[DISTANCE] < nearest) {
+      if (wallXpY0[DISTANCE] >= 0 && wallXpY0[DISTANCE] < nearest) {
         nearest = wallXpY0[DISTANCE];
-        //   nearestType = wallXpY0[TYPE];
       }
 
-      wall[DISTANCE] = nearest + 1; // add one to dist to wall
-                                    // wall[TYPE] = nearestType;     // type = type of nearest wall
+      wall[DISTANCE] = min(nearest + 1, 127); // add one to dist to wall, clamped to RGBA8I max
     }
 
 #define surfaceWindSmootingDist 5
@@ -384,7 +378,7 @@ void main()
     }
   } else {                                                                 // this is wall
 
-    wall[VERT_DISTANCE] = wallX0Yp[VERT_DISTANCE] - 1;                     // height below ground is counted
+    wall[VERT_DISTANCE] = clamp(wallX0Yp[VERT_DISTANCE] - 1, -127, 127); // height below ground (safe signed int8 range)
 
     if (wall[VERT_DISTANCE] < 0) {                                         // below surface
       vec4 waterAbove = texture(waterTex, texCoordX0Yp);
@@ -440,8 +434,8 @@ void main()
         float realTempAboveSurface = potentialToRealT(baseAboveSurface[TEMPERATURE], texCoordX0Yp.y);
 
         // 1. Dynamic Ground Temperature (distinct from overlying air temperature, with thermal inertia)
-        if (water[GROUND_TEMP] < 100.0) {
-          // Initialize cleanly on first frame or when loading legacy saves
+        if (water[GROUND_TEMP] < 150.0 || water[GROUND_TEMP] > 400.0) {
+          // Initialize cleanly on first frame or when loading legacy saves (which may store 0 or 1000 sentinel)
           water[GROUND_TEMP] = (water[SNOW] > 0.5) ? min(realTempAboveSurface, CtoK(-0.4)) : realTempAboveSurface;
         }
 
@@ -557,23 +551,31 @@ void main()
         }
 
         // Active rainwater / puddle / meltwater runoff film on terrain surface (persists naturally after rain, drains gradually)
-        precipPhase[SURF_RUNOFF] = clamp(precipPhase[SURF_RUNOFF] * 0.9980 + runoffPulse, 0.0, 1.0);
+        precipPhase[SURF_RUNOFF] = clamp(precipPhase[SURF_RUNOFF] * 0.9985 + runoffPulse, 0.0, 1.0);
 
         water[SOIL_MOISTURE] = clamp(water[SOIL_MOISTURE] + totalLiquidAdd, 0.0, 1000.0);
 
         float evaporation = calcEvaporation(realTempAboveSurface, waterAboveSurface[TOTAL], float(wall[VEGETATION]), water[SOIL_MOISTURE]) * 0.10;
         water[SOIL_MOISTURE] = max(water[SOIL_MOISTURE] - evaporation, 0.0);
 
-        if (int(iterNum) % 16 == 0) { // laterally smooth snow, soil moisture, ground temp, and SURF_* across 1-cell slope steps
-          const float snowSmoothingRate = 0.035;
-          const float moistureSmoothingRate = 0.03;
-          const float phaseSmoothingRate = 0.06;
+        // Smooth lateral terrain coupling every 4 iterations:
+        //  - Eliminates stepped column-to-column snow/hail spikes
+        //  - Flows SURF_RUNOFF downhill into flat basins & depressions (real puddle formation!)
+        //  - Slightly sloughs loose dry snow off steep slopes onto flatter ledges below
+        if (int(iterNum) % 4 == 0) {
+          const float snowSmoothingRate = 0.045;
+          const float moistureSmoothingRate = 0.032;
+          const float phaseSmoothingRate = 0.055;
 
           float numNeighbors = 0.0;
           float totalNeighborSnow = 0.0;
           float totalNeighborSoilMoisture = 0.0;
           float totalNeighborGroundT = 0.0;
           vec4 totalNeighborPhase = vec4(0.0);
+          float myY = fragCoord.y;
+          float runoffDelta = 0.0;
+          float snowSloughDelta = 0.0;
+          float drySnowFactor = 1.0 - clamp(precipPhase[SURF_SLUSH], 0.0, 1.0) * 0.65;
 
           for (int side = 0; side < 2; side++) {
             float nx = (side == 0) ? texCoordXmY0.x : texCoordXpY0.x;
@@ -582,20 +584,40 @@ void main()
               ivec4 nWall = texture(wallTex, nUv);
               if (nWall[VERT_DISTANCE] == 0 && nWall[TYPE] != WALLTYPE_WATER) {
                 vec4 nWater = texture(waterTex, nUv);
+                vec4 nPhase = texture(precipPhaseTex, nUv);
                 totalNeighborSnow += nWater[SNOW];
                 totalNeighborSoilMoisture += nWater[SOIL_MOISTURE];
-                totalNeighborGroundT += (nWater[GROUND_TEMP] > 100.0 ? nWater[GROUND_TEMP] : water[GROUND_TEMP]);
-                totalNeighborPhase += texture(precipPhaseTex, nUv);
+                totalNeighborGroundT += ((nWater[GROUND_TEMP] > 150.0 && nWater[GROUND_TEMP] < 400.0) ? nWater[GROUND_TEMP] : water[GROUND_TEMP]);
+                totalNeighborPhase += nPhase;
                 numNeighbors += 1.0;
+
+                // True elevation-driven downhill runoff transfer (higher neighbor -> lower basin!)
+                float nY = myY + float(dy);
+                float headDiff = (nY + nPhase[SURF_RUNOFF] * 0.35) - (myY + precipPhase[SURF_RUNOFF] * 0.35);
+                if (headDiff > 0.04) {
+                  runoffDelta += min(nPhase[SURF_RUNOFF], headDiff * 0.045);
+                } else if (headDiff < -0.04) {
+                  runoffDelta -= min(precipPhase[SURF_RUNOFF], (-headDiff) * 0.045);
+                }
+
+                // Gentle gravity sloughing of loose dry snow down steep slopes onto shelves/valleys
+                if (dy > 0 && nWater[SNOW] > 1.2) {
+                  snowSloughDelta += nWater[SNOW] * 0.008 * drySnowFactor;
+                } else if (dy < 0 && water[SNOW] > 1.2) {
+                  snowSloughDelta -= water[SNOW] * 0.008 * drySnowFactor;
+                }
                 break; // at most one surface cell per adjacent column
               }
             }
           }
           if (numNeighbors > 0.0) { // prevent divide by 0
-            water[SNOW] += (totalNeighborSnow / numNeighbors - water[SNOW]) * snowSmoothingRate;
+            water[SNOW] = max(water[SNOW] + (totalNeighborSnow / numNeighbors - water[SNOW]) * snowSmoothingRate + snowSloughDelta, 0.0);
             water[SOIL_MOISTURE] += (totalNeighborSoilMoisture / numNeighbors - water[SOIL_MOISTURE]) * moistureSmoothingRate;
-            water[GROUND_TEMP] += (totalNeighborGroundT / numNeighbors - water[GROUND_TEMP]) * 0.02;
-            precipPhase = mix(precipPhase, totalNeighborPhase / numNeighbors, phaseSmoothingRate);
+            water[GROUND_TEMP] += (totalNeighborGroundT / numNeighbors - water[GROUND_TEMP]) * 0.025;
+            vec4 smoothedPhase = mix(precipPhase, totalNeighborPhase / numNeighbors, phaseSmoothingRate);
+            // Preserve downhill runoff accumulation bias on top of gentle diffusion
+            smoothedPhase[SURF_RUNOFF] = clamp(precipPhase[SURF_RUNOFF] * 0.96 + (totalNeighborPhase[SURF_RUNOFF] / numNeighbors) * 0.04 + runoffDelta * 0.45, 0.0, 1.0);
+            precipPhase = smoothedPhase;
           }
         }
 
@@ -607,7 +629,7 @@ void main()
 
             if (vegetationGrowthRate > 0 && int(iterNum) % ((100 / vegetationGrowthRate) * 100) == 0) {      // growth interval
               if (int(map_rangeC(realTempAboveSurface, CtoK(0.0), CtoK(25.0), 0., 127.)) > wall[VEGETATION]) // limit vegetation growth at lower temperatures
-                wall[VEGETATION] += 1;
+                wall[VEGETATION] = min(wall[VEGETATION] + 1, 127);
             }
           }
 
