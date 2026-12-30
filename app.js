@@ -992,6 +992,7 @@ class FBO // wraps texture, frambuffer and info in one
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.frameBuffer);
     gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.texture, 0);
     gl.viewport(0, 0, w, h);
+    gl.clearColor(0.0, 0.0, 0.0, 0.0);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
     this.texelSizeX = 1.0 / this.width;
@@ -2016,6 +2017,20 @@ async function loadData(overrideFile = null)
         alert('Save File from older version, settings will not be loaded');
       }
 
+      // Sanitize loaded save buffers against NaN/Inf so corrupted values never enter GPU textures
+      for (let idx = 0; idx < baseTexF32.length; idx++) {
+        if (!Number.isFinite(baseTexF32[idx]))
+          baseTexF32[idx] = (idx % 4 === 3) ? 288.0 : 0.0;
+      }
+      for (let idx = 0; idx < waterTexF32.length; idx++) {
+        if (!Number.isFinite(waterTexF32[idx]))
+          waterTexF32[idx] = 0.0;
+      }
+      for (let idx = 0; idx < precipArray.length; idx++) {
+        if (!Number.isFinite(precipArray[idx]))
+          precipArray[idx] = (idx % 5 === 2) ? -2.0 : 0.0;
+      }
+
       mainScript(baseTexF32, waterTexF32, wallTexI8, precipArray);
     } else {
       // wrong id
@@ -2239,7 +2254,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   await setLoadingBar();
 
   // Start fetching shader bundle + texture images immediately in background while UI initializes
-  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg18', {cache : 'no-store'})
+  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg19', {cache : 'no-store'})
     .then((r) => r.ok ? r.json() : null)
     .catch(() => null);
   const _preloadedImagesPromise = Promise.all([
@@ -7123,6 +7138,20 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT2, gl.TEXTURE_2D, wallTexture_1, 0);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT3, gl.TEXTURE_2D, precipPhaseTexture_1, 0);
 
+  if (initialBaseTex == null) {
+    const _zF = new Float32Array([ 0.0, 0.0, 0.0, 0.0 ]);
+    const _zI = new Int32Array([ 0, 0, 0, 0 ]);
+    gl.viewport(0, 0, sim_res_x, sim_res_y);
+    for (const _fb of [ frameBuff_0, frameBuff_1 ]) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, _fb);
+      gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3 ]);
+      gl.clearBufferfv(gl.COLOR, 0, _zF);
+      gl.clearBufferfv(gl.COLOR, 1, _zF);
+      gl.clearBufferiv(gl.COLOR, 2, _zI);
+      gl.clearBufferfv(gl.COLOR, 3, _zF);
+    }
+  }
+
 
   gl.bindTexture(gl.TEXTURE_2D, curlTexture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, sim_res_x, sim_res_y, 0, gl.RED, gl.FLOAT, null);
@@ -7320,25 +7349,39 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     if (!lightningTextures[i]) {
       lightningTextures[i] = gl.createTexture();
     }
+    gl.activeTexture(gl.TEXTURE7);
     gl.bindTexture(gl.TEXTURE_2D, lightningTextures[i]);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, imgData.width, imgData.height, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, imgData);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    if (imgData && imgData.data instanceof Uint8Array) {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, imgData.width, imgData.height, 0, gl.RED, gl.UNSIGNED_BYTE, imgData.data);
+    } else if (imgData && imgData.data) {
+      const r8 = new Uint8Array(imgData.width * imgData.height);
+      const src = imgData.data;
+      for (let p = 0, j = 0; p < r8.length; p++, j += 4)
+        r8[p] = src[j];
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, imgData.width, imgData.height, 0, gl.RED, gl.UNSIGNED_BYTE, r8);
+    }
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   }
 
   // Initialize 1x1 black placeholder textures immediately so WebGL never stalls or warns
   const emptyLightningPx = new Uint8Array([0]);
+  gl.activeTexture(gl.TEXTURE7);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
   for (let i = 0; i < numLightningTextures; i++) {
     lightningTextures[i] = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, lightningTextures[i]);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.LUMINANCE, 1, 1, 0, gl.LUMINANCE, gl.UNSIGNED_BYTE, emptyLightningPx);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, emptyLightningPx);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
   }
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
 
   // Generate all 10 lightning textures sequentially (1 worker at a time) after startup
   // to avoid a ~500 MB simultaneous worker spike that freezes mobile browsers at 86%
@@ -7604,8 +7647,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
 
   // if no save file was loaded
   // Use setup shader to set initial conditions
+  gl.viewport(0, 0, sim_res_x, sim_res_y);
   if (initialWallTex == null) {
-    gl.viewport(0, 0, sim_res_x, sim_res_y);
     gl.useProgram(setupProgram);
     // Render to both framebuffers
     gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuff_0);
@@ -7615,8 +7658,22 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuff_1);
     gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3 ]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
 
-    // Warm up lightingProgram cleanly from real atmosphere (avoids artificial 1300 W/m2 heat spike into ground/air)
+  // Seed both light FBOs with sunlit baseline (0 at night) and run 2 lighting passes
+  // so frame 0 starts cleanly lit instead of showing a black lower sky band on fresh start or save load
+  {
+    const _initSun = Number.isFinite(guiControls.sunAngle)
+      ? Math.max(0.0, Math.min(4000.0, (guiControls.sunIntensity || 0.0) * Math.pow(Math.max(Math.sin((180.0 - guiControls.sunAngle) * degToRad), 0.0), 0.1) * 1300.0))
+      : 0.0;
+    const _lightSeed = new Float32Array([ _initSun, 0.0, 0.0, 0.0 ]);
+    const _emitZero = new Float32Array([ 0.0, 0.0, 0.0, 0.0 ]);
+    for (const _lfb of [ lightFrameBuff_0, lightFrameBuff_1 ]) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, _lfb);
+      gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1 ]);
+      gl.clearBufferfv(gl.COLOR, 0, _lightSeed);
+      gl.clearBufferfv(gl.COLOR, 1, _emitZero);
+    }
     gl.useProgram(lightingProgram);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, baseTexture_1);
@@ -7724,7 +7781,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   const uLoc_univ_dispMultiplier = gl.getUniformLocation(universalDisplayProgram, 'dispMultiplier');
 
   const scratchSampleValues = new Float32Array(4);
-  const scratchInactiveHalf = new Uint16Array(4);
+  const scratchInactiveFloat = new Float32Array(64 * 4);
+  const scratchInactiveHalf = new Uint16Array(64 * 4);
   const scratchLightningValues = new Float32Array(4);
   function decodeHalfFloat(h)
   {
@@ -7737,7 +7795,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       return f ? NaN : s * Infinity;
     return s * Math.pow(2, e - 15) * (1 + f / 1024);
   }
-  const inactiveDropletsPbo = new AsyncPboReader(16);
+  const inactiveDropletsPbo = new AsyncPboReader(64 * 16);
   const lightningPbo = new AsyncPboReader(16);
   let ambientLightDirty = true;
   let pausedPainted = false;
@@ -8200,8 +8258,11 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       gl.disable(gl.BLEND);
       gl.viewport(0, 0, sim_res_x, sim_res_y);
       gl.useProgram(setupProgram);
-      gl.uniform1f(gl.getUniformLocation(setupProgram, 'seed'), mouseXinSim);
-      gl.uniform1f(gl.getUniformLocation(setupProgram, 'heightMult'), ((canvas.height - mouseY) / canvas.height) * 2.0);
+      const safeSeed = Number.isFinite(mouseXinSim) ? mouseXinSim : 0.0;
+      const rawH = (canvas.height > 0) ? ((canvas.height - mouseY) / canvas.height) * 2.0 : 1.0;
+      const safeHeightMult = Number.isFinite(rawH) ? rawH : 1.0;
+      gl.uniform1f(gl.getUniformLocation(setupProgram, 'seed'), safeSeed);
+      gl.uniform1f(gl.getUniformLocation(setupProgram, 'heightMult'), safeHeightMult);
       // Render to both framebuffers
       gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuff_0);
       gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3 ]);
@@ -8505,11 +8566,21 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
               gl.clear(gl.COLOR_BUFFER_BIT); // clear precipitation feedback + deposition + phase
 
               gl.useProgram(precipitationProgram);
+              const inactiveBins = Math.min(64, Math.max(1, sim_res_x - 2));
               if (inactiveDropletsPbo.pending) {
-                const dstInactive = precipFeedbackReadIsFloat ? scratchSampleValues : scratchInactiveHalf;
+                const dstInactive = (precipFeedbackReadIsFloat ? scratchInactiveFloat : scratchInactiveHalf).subarray(0, inactiveBins * 4);
                 if (inactiveDropletsPbo.poll(dstInactive)) {
-                  const rawInactive = (precipFeedbackReadIsFloat ? dstInactive[0] : decodeHalfFloat(dstInactive[0])) * 64.0;
-                  if (Number.isFinite(rawInactive) && rawInactive >= 0) {
+                  let rawInactive = 0.0;
+                  let valid = true;
+                  for (let b = 0; b < inactiveBins; b++) {
+                    const binVal = precipFeedbackReadIsFloat ? dstInactive[b * 4 + 3] : decodeHalfFloat(dstInactive[b * 4 + 3]);
+                    if (!Number.isFinite(binVal) || binVal < 0) {
+                      valid = false;
+                      break;
+                    }
+                    rawInactive += binVal;
+                  }
+                  if (valid) {
                     const clampedInactive = Math.min(rawInactive, NUM_DROPLETS);
                     guiControls.inactiveDroplets = clampedInactive;
                     gl.uniform1f(uLoc_precip_inactiveDroplets, clampedInactive);
@@ -8539,7 +8610,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
               // Non-blocking async PBO readback for inactive droplet count (zero GPU stall)
               if (needInactiveCount) {
                 gl.readBuffer(gl.COLOR_ATTACHMENT0);
-                inactiveDropletsPbo.start(0, 0, 1, 1, gl.RGBA, precipFeedbackReadType, precipFeedbackReadBytes);
+                inactiveDropletsPbo.start(2, 0, inactiveBins, 1, gl.RGBA, precipFeedbackReadType, inactiveBins * precipFeedbackReadBytes);
               }
 
               gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null);

@@ -54,7 +54,7 @@ void main()
     if (density_out < 2.0 && v_speedNorm > 0.25 && along < 0.0 && along > -0.96) {
       float tT = clamp(-along / 0.96, 0.0, 1.0);
       float tW = mix(0.28, 0.08, tT);
-      trailAlpha = (1.0 - smoothstep(0.0, tW, across)) * pow(1.0 - tT, 1.9) * v_speedNorm * 0.24 * baseAlpha;
+      trailAlpha = (1.0 - smoothstep(0.0, tW, across)) * pow(max(1.0 - tT, 1e-6), 1.9) * v_speedNorm * 0.24 * baseAlpha;
     }
 
     float alpha = max(stoneAlpha, trailAlpha);
@@ -127,7 +127,7 @@ void main()
 
     // Clean, airy edge falloff so dense snow stays distinct rather than smearing into gray fog
     float softEdge = 1.0 - smoothstep(mix(0.22, 0.30, wetAmt), 0.78, effR);
-    softEdge = pow(clamp(softEdge, 0.0, 1.0), mix(1.25, 1.05, wetAmt));
+    softEdge = pow(clamp(softEdge, 1e-6, 1.0), mix(1.25, 1.05, wetAmt));
     float innerCore = 0.36 * (1.0 - smoothstep(0.0, 0.40, r));
     float alpha = clamp(softEdge * 0.85 + innerCore, 0.0, 1.0) * clamp(baseAlpha * mix(1.08, 1.24, wetAmt), 0.24, mix(0.78, 0.86, wetAmt));
     if (alpha < 0.015)
@@ -160,9 +160,9 @@ void main()
 
     // Sleek tapered velocity motion streak trailing smoothly behind the droplet head
     float tTail = clamp(-relAlong / max(tailLen, 0.05), 0.0, 1.0);
-    float streakHalfW = mix(headW * 0.76, 0.020, pow(tTail, 0.72));
+    float streakHalfW = mix(headW * 0.76, 0.020, pow(max(tTail, 1e-6), 0.72));
     float streakMask = (relAlong <= 0.03)
-      ? (1.0 - smoothstep(streakHalfW * 0.18, streakHalfW * 1.42, across)) * pow(1.0 - tTail, 1.15) * mix(0.68, 1.0, v_speedNorm)
+      ? (1.0 - smoothstep(streakHalfW * 0.18, streakHalfW * 1.42, across)) * pow(max(1.0 - tTail, 1e-6), 1.15) * mix(0.68, 1.0, v_speedNorm)
       : 0.0;
 
     float dropMask = max(beadMask, streakMask);
@@ -173,7 +173,7 @@ void main()
     // Translucent water tones: cool sky-blue body with bright refractive tip highlight
     float isFreezingRain = smoothstep(0.15, -0.8, v_twC);
     float headHighlight = smoothstep(-0.28, 0.12, relAlong) * (1.0 - smoothstep(0.0, headW * 0.90, across));
-    float specEdge = pow(clamp(1.0 - across / max(headW, 0.03), 0.0, 1.0), 2.2) * 0.35;
+    float specEdge = pow(clamp(1.0 - across / max(headW, 0.03), 1e-6, 1.0), 2.2) * 0.35;
     vec3 rainBase = vec3(0.62, 0.78, 0.95);
     vec3 rainEdge = vec3(0.95, 0.985, 1.0);
     vec3 frzBase = vec3(0.74, 0.90, 1.0);

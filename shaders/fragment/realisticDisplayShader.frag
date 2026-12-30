@@ -58,19 +58,19 @@ out vec4 fragmentColor;
 
 #include "commonDisplay.glsl"
 
-vec4 base, water, precipPhase;
-ivec4 wall;
-float lightIntensity;
+vec4 base = vec4(0.0, 0.0, 0.0, 288.0), water = vec4(0.0), precipPhase = vec4(0.0);
+ivec4 wall = ivec4(0);
+float lightIntensity = 0.0;
 float cellPx = 0.05;
 
-vec3 color;
+vec3 color = vec3(0.0);
 float opacity = 1.0;
 
 vec3 emittedLight = vec3(0.); // pure light, like lightning
 
-float shadowLight;
+float shadowLight = 0.0;
 
-vec3 onLight; // extra light that lights up objects, just like sunlight and shadowlight
+vec3 onLight = vec3(0.0); // extra light that lights up objects, just like sunlight and shadowlight
 
 
 const vec3 bareDrySoilCol = pow(vec3(0.85, 0.60, 0.40), vec3(GAMMA));
@@ -107,7 +107,7 @@ float evalSnowThickness(float snowVal, float slushAmt, float slopeSteep, float w
   float drift = evalSnowDriftNoise(worldX);
   float slushCompact = mix(1.0, 0.58, clamp(slushAmt, 0.0, 1.0));
   float slopeHold = mix(1.0, 0.58, clamp(slopeSteep, 0.0, 1.0));
-  return clamp(pow(snowNorm, 0.70) * 0.34, 0.0, 0.52) * drift * slushCompact * slopeHold;
+  return clamp(pow(max(snowNorm, 1e-6), 0.70) * 0.34, 0.0, 0.52) * drift * slushCompact * slopeHold;
 }
 
 // Physically differentiated dry fresh snow, compacted snowpack, and wet slush albedo with sunlit sparkle
@@ -121,7 +121,7 @@ vec3 evalSnowAlbedo(float snowNorm, float slushAmt, float distNorm, float microG
   vec3 slushTop = vec3(0.60, 0.69, 0.80);
   vec3 slushBase = vec3(0.36, 0.44, 0.54);
 
-  float crestCurve = smoothstep(0.0, 1.0, pow(clamp(distNorm, 0.0, 1.0), 0.78));
+  float crestCurve = smoothstep(0.0, 1.0, pow(clamp(distNorm, 1e-6, 1.0), 0.78));
   vec3 dryCol = mix(mix(freshDryBase, freshDryTop, crestCurve), mix(compactBase, compactTop, crestCurve), compactAmt * 0.62);
   vec3 wetCol = mix(slushBase, slushTop, crestCurve);
   vec3 col = mix(dryCol, wetCol, clamp(slushAmt * 0.85, 0.0, 1.0));
@@ -156,9 +156,9 @@ vec3 getWallColorEx(float depth, float surfDepth, float slopeSteep, float slopeD
   if (snowNorm > 0.004 && surfDepth < 0.98) {
     float driftNoise = evalSnowDriftNoise(fragCoord.x);
     float slopeHold = mix(1.0, 0.72, clamp(slopeSteep, 0.0, 1.0));
-    float maxSkin = mix(0.22, 0.72, clamp(pow(snowNorm, 0.65), 0.0, 1.0)) * slopeHold * driftNoise;
+    float maxSkin = mix(0.22, 0.72, clamp(pow(max(snowNorm, 1e-6), 0.65), 0.0, 1.0)) * slopeHold * driftNoise;
     float skinMask = 1.0 - smoothstep(maxSkin * 0.10, maxSkin + max(cellPx * 1.15, 0.16), surfDepth);
-    float coverStrength = smoothstep(0.02, 0.32, pow(snowNorm, 0.62) * driftNoise * slopeHold);
+    float coverStrength = smoothstep(0.02, 0.32, pow(max(snowNorm, 1e-6), 0.62) * driftNoise * slopeHold);
     snowMask = clamp(coverStrength * skinMask, 0.0, 1.0);
     float microGrain = texture(noiseTex, vec2(fragCoord.x * 0.42, surfDepth * 0.85)).r;
     float distNorm = clamp(1.0 - surfDepth / max(maxSkin, 0.18), 0.0, 1.0);
@@ -393,7 +393,7 @@ float lightningIntensityOverTime(float Tin, vec2 lightningPos, float intensity)
 
   float T = max(mod(T0, repeatPeriod), minT);
 
-  return max((1. / (0.05 + pow(max(T * 2.0, 0.0), 3.))) - 0.005, 0.) * pow(max(intensity, 0.0), 2.0); // fading out curve (NaN-safe on mobile GPUs)
+  return max((1. / (0.05 + pow(max(T * 2.0, 1e-6), 3.))) - 0.005, 0.) * pow(max(intensity, 1e-6), 2.0); // fading out curve (NaN-safe on mobile GPUs)
 }
 
 vec3 displayLightning(vec2 pos, float lightningTime, float currentLightningIntensity)
@@ -417,7 +417,7 @@ vec3 displayLightning(vec2 pos, float lightningTime, float currentLightningInten
 
   lightningTexCoord.x += 0.5;                                                                                               // center lightning bolt
 
-  if (lightningTexCoord.x < 0.01 || lightningTexCoord.x > 1.01 || lightningTexCoord.y < 0.01 || lightningTexCoord.y > 1.01) // prevent edge effect when mipmapping
+  if (lightningTexCoord.x < 0.01 || lightningTexCoord.x > 0.99 || lightningTexCoord.y < 0.01 || lightningTexCoord.y > 0.99) // prevent edge effect
     return vec3(0);
 
   float pixVal = texture(lightningTex, lightningTexCoord).r;
@@ -512,8 +512,8 @@ vec4 computeAirColor()
 
   float cloudOpacity = clamp(1.0 - (1.0 / (1.0 + totalDensity)), 0.0, 1.0);
 
-  float opacity;
-  vec3 color;
+  float opacity = 0.0;
+  vec3 color = vec3(0.0);
 
   if (smokeW > 0.0) {
     const vec3 smokeThinCol = vec3(0.8, 0.51, 0.26);
@@ -847,7 +847,7 @@ void main()
 
         float waveLength = map_range(angle, 40.0, 42.0, 400., 700.);
 
-        vec3 rainbowCol = spectral_zucconi(waveLength) * min(pow(max(lightIntensity, 0.0), 2.0) * 1.9, 1.0) * min(water[PRECIPITATION] * 3.0, 1.0) * liquidRainFactor * 0.7;
+        vec3 rainbowCol = spectral_zucconi(waveLength) * min(pow(max(lightIntensity, 1e-6), 2.0) * 1.9, 1.0) * min(water[PRECIPITATION] * 3.0, 1.0) * liquidRainFactor * 0.7;
 
         emittedLight += rainbowCol;
         opacity = max(opacity - length(rainbowCol), 0.); // remove some white rain to prevent overbrightening and increase color saturation
@@ -1172,7 +1172,7 @@ void main()
   }
   ambientLight = clamp(ambientLight, vec3(0.0), vec3(2.0));
 
-  onLight += ambientLight * 0.22 * pow(1. - clamp(-texCoord.y * 15., 0., 1.), 2.5);
+  onLight += ambientLight * 0.22 * pow(max(1. - clamp(-texCoord.y * 15., 0., 1.), 1e-6), 2.5);
 
 
   finalLight += vec3(shadowLight) + onLight;

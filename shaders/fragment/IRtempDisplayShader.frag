@@ -47,10 +47,13 @@ void main()
     case 3: // Fire wall
       fragmentColor = vec4(1.0, 0.5, 0.0, 1);
       break;
+    default:
+      fragmentColor = vec4(vec3(0.10), 1.0);
+      break;
     }
   } else {
 
-    int palletteIndex;
+    int palletteIndex = 0;
 
     if (upOrDown == 1)
       palletteIndex = int(map_range(IRtemp, -26. - 2., 30., 0., 29.)); // up

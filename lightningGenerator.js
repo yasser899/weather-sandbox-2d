@@ -1,8 +1,7 @@
 onmessage = (event) => {
   const msg = event.data;
-  // console.log(msg);
-  let imgElement = generateLightningBolt(msg.width, msg.height);
-  postMessage(imgElement);
+  const result = generateLightningBolt(msg.width, msg.height);
+  postMessage(result, [result.data.buffer]);
 };
 
 
@@ -19,7 +18,7 @@ function generateLightningBolt(width, height)
     const colR = 12;
     const colG = 12;
     const colB = 12;
-    brightness = Math.pow(lineWidth, 2.0);
+    const brightness = Math.pow(lineWidth, 2.0);
     return `rgb(${colR * brightness}, ${colG * brightness}, ${colB * brightness})`;
   }
 
@@ -63,8 +62,16 @@ function generateLightningBolt(width, height)
   ctx.strokeStyle = genLightningColor(lineWidth);
   ctx.stroke();
 
-
-  return ctx.getImageData(0, 0, width, height);
+  // Extract single-channel R8 buffer (4x less memory than RGBA ImageData on mobile GPUs)
+  const imgData = ctx.getImageData(0, 0, width, height);
+  const src = imgData.data;
+  const r8 = new Uint8Array(width * height);
+  for (let i = 0, j = 0; i < r8.length; i++, j += 4) {
+    r8[i] = src[j];
+  }
+  lightningCanvas.width = 0;
+  lightningCanvas.height = 0;
+  return {width, height, data : r8};
 
 
   function drawBranch(startX, startY, targetAngle, line_width)

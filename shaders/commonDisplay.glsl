@@ -193,7 +193,11 @@ vec4 bilerpWallVis(sampler2D tex, isampler2D wallTex, vec2 pos)
       mixAB_CD = 0.;
   }
 
-  return mix(mix(a, b, mixAB), mix(c, d, mixCD), mixAB_CD);
+  vec4 resVis = mix(mix(a, b, mixAB), mix(c, d, mixCD), mixAB_CD);
+  if (any(isnan(resVis)) || any(isinf(resVis))) {
+    resVis = vec4(0.0);
+  }
+  return resVis;
 }
 
 // Combined wall-aware bilinear filter for two textures sharing the same 4 wallTex lookups
@@ -271,10 +275,16 @@ void bilerpWallVisBoth(sampler2D tex1, sampler2D tex2, isampler2D wallTex, vec2 
   vec4 c1 = texture(tex1, uvC);
   vec4 d1 = texture(tex1, uvD);
   out1 = mix(mix(a1, b1, mixAB), mix(c1, d1, mixCD), mixAB_CD);
+  if (any(isnan(out1)) || any(isinf(out1))) {
+    out1 = vec4(0.0, 0.0, 0.0, 288.0);
+  }
 
   vec4 a2 = texture(tex2, uvA);
   vec4 b2 = texture(tex2, uvB);
   vec4 c2 = texture(tex2, uvC);
   vec4 d2 = texture(tex2, uvD);
   out2 = mix(mix(a2, b2, mixAB), mix(c2, d2, mixCD), mixAB_CD);
+  if (any(isnan(out2)) || any(isinf(out2))) {
+    out2 = vec4(0.0);
+  }
 }

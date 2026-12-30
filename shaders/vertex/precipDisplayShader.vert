@@ -3,9 +3,9 @@ precision highp float;
 precision highp sampler2D;
 precision highp isampler2D;
 
-in vec2 dropPosition;
-in vec2 mass; //[0] water   [1] ice
-in float density;
+layout(location = 0) in vec2 dropPosition;
+layout(location = 1) in vec2 mass; //[0] water   [1] ice
+layout(location = 2) in float density;
 
 out vec2 position_out;
 out vec2 mass_out;
@@ -121,7 +121,7 @@ void main()
   float curRad = pow(max(totalMass, 0.01) / curPhysDens, 1.0 / 3.0);
 
   // Mirror the EXACT physical velocity from precipitationShader.vert so shape & tilt reflect real motion!
-  float termMult;
+  float termMult = 1.0;
   if (isBouncing) {
     termMult = 0.0;
   } else if (isHail) {

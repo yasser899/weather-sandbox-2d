@@ -28,9 +28,9 @@ uniform vec3 planePos;
 
 out vec4 fragmentColor;
 
-float light;
+float light = 0.0;
 
-vec3 ambientLight;
+vec3 ambientLight = vec3(0.0);
 
 const float dryLapse = 0.; // definition needed for common.glsl
 #include "common.glsl"
@@ -74,7 +74,7 @@ vec4 displayA380(vec2 pos, float angle, out vec3 emittedLight, out vec3 onLight)
   planeTexCoord += vec2(0.5, 0.6);    // center rotation point
 
 
-  if (planeTexCoord.x < 0.01 || planeTexCoord.x > 1.01 || planeTexCoord.y < 0.01 || planeTexCoord.y > 1.01) // prevent edge effect when mipmapping
+  if (planeTexCoord.x < 0.01 || planeTexCoord.x > 0.99 || planeTexCoord.y < 0.01 || planeTexCoord.y > 0.99) // prevent edge effect when mipmapping
     return vec4(0);
 
   vec2 gearTexCoord = vec2(planeDir ? planeTexCoord.x - 0.10 : 0.90 - planeTexCoord.x, (planeTexCoord.y - 0.46 + planeDirectionAndGearPos[1] * 0.01)) * 2.0;
@@ -138,9 +138,9 @@ void main()
 
   vec3 mixedCol = hsv2rgb(vec3(hue, sat, val));                     // blue air
 
-  vec3 airplaneLights;
+  vec3 airplaneLights = vec3(0.0);
 
-  vec3 airplaneOnLight;
+  vec3 airplaneOnLight = vec3(0.0);
 
   vec4 A380Col = displayA380(planePos.xy, planePos.z, airplaneLights, airplaneOnLight);
 

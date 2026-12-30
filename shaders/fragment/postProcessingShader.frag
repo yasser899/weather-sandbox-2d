@@ -46,7 +46,8 @@ void main()
   vec3 over = max(outputCol - vec3(knee), vec3(0.0));
   outputCol = min(outputCol, vec3(knee)) + (headroom * over) / (vec3(headroom) + over);
 
-  outputCol = pow(clamp(outputCol, vec3(0.0), vec3(1.0)), ONE_OVER_GAMMA); // gamma correction
+  vec3 _linCol = clamp(outputCol, vec3(0.0), vec3(1.0));
+  outputCol = mix(vec3(0.0), pow(max(_linCol, vec3(1e-6)), ONE_OVER_GAMMA), step(vec3(1e-6), _linCol)); // NaN-safe gamma correction
 
 
   /*

@@ -100,6 +100,7 @@ void main()
   wall[VERT_DISTANCE] = clamp(wallX0Ym[VERT_DISTANCE] + 1, -127, 127); // height above ground (safe signed int8 range)
 
   if (wall[DISTANCE] != 0) {                         // is fluid, not wall
+    wall[DISTANCE] = clamp(wall[DISTANCE], 0, 127);
     // Guard against any legacy/corrupted wall sentinel in air cells
     if (base[TEMPERATURE] > 500.0 || base[TEMPERATURE] < 100.0) {
       base[TEMPERATURE] = defaultPotT;

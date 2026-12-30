@@ -100,7 +100,7 @@ void main()
     float bezel = min(params.y, min(rect.z, rect.w) * 0.74);
     float u = clamp(edgeDist / max(bezel, 1.0), 0.0, 1.0);
     float t = 1.0 - u; // 1.0 at rim, 0.0 inside plateau
-    float bevelSlope = pow(t, 2.3) * 1.15;
+    float bevelSlope = pow(max(t, 1e-6), 2.3) * 1.15;
 
     // Whisper-subtle interior convex glass curvature (no bulbous fisheye distortion)
     vec2 domeGrad = rel / max(max(rect.z, rect.w), 1.0);
@@ -157,10 +157,10 @@ void main()
 
     // Razor-thin architectural specular rim highlight + subtle living optical caustic shimmer
     float NoV = clamp(N.z, 0.0, 1.0);
-    float fresnel = pow(1.0 - NoV, 3.0);
+    float fresnel = pow(max(1.0 - NoV, 1e-6), 3.0);
 
-    float spec1 = pow(max(dot(N, H1), 0.0), 68.0);
-    float spec2 = pow(max(dot(N, H2), 0.0), 50.0);
+    float spec1 = pow(max(dot(N, H1), 1e-6), 68.0);
+    float spec2 = pow(max(dot(N, H2), 1e-6), 50.0);
 
     float hairline = smoothstep(2.0, 0.0, edgeDist);
     float innerRim = smoothstep(4.2, 1.4, edgeDist) * smoothstep(0.0, 1.2, edgeDist);
@@ -168,9 +168,9 @@ void main()
     float bounceAlign = max(dot(grad, -keyXY), 0.0);
     // Slow silky prism sheen traveling along the glass rim (gives genuine liquid feel)
     float causticWave = 0.5 + 0.5 * sin(atan(rel.y, rel.x) * 2.0 + u_time * 0.65 + (rect.x + rect.y) * 0.01);
-    float causticSheen = innerRim * pow(causticWave, 3.0) * 0.24;
+    float causticSheen = innerRim * pow(max(causticWave, 1e-6), 3.0) * 0.24;
     vec3 prismTint = mix(vec3(0.76, 0.90, 1.0), vec3(0.95, 0.84, 1.0), causticWave);
-    float directionalRim = hairline * (0.14 + 0.58 * pow(keyAlign, 1.55) + 0.26 * pow(bounceAlign, 2.0));
+    float directionalRim = hairline * (0.14 + 0.58 * pow(max(keyAlign, 1e-6), 1.55) + 0.26 * pow(max(bounceAlign, 1e-6), 2.0));
 
     vec3 rimTint = mix(vec3(0.84, 0.93, 1.0), vec3(1.0, 0.995, 0.975), keyAlign);
     vec3 specAccum = rimTint * (directionalRim + fresnel * 0.28 + spec1 * 0.38 + spec2 * 0.18) * style.z;

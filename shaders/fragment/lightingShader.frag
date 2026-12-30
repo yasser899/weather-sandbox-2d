@@ -75,7 +75,7 @@ void main()
       float net_heating = 0.0;
 
       if (fragCoord.y < resolution.y - 2.) {                                                                                   // prevent shadow bug above simulation area
-        float reflection = min(pow(max(cloudW * 0.0010 + precipW * 0.00020, 0.0), 0.5) * cellHeightCompensation, 1.); // original cloud + precip optical reflection physics
+        float reflection = min(pow(max(cloudW * 0.0010 + precipW * 0.00020, 1e-6), 0.5) * cellHeightCompensation, 1.); // original cloud + precip optical reflection physics
         reflection += 0.0002;                                                                                                  // clear air scattering
         float absorbtion = min(smokeW * 0.020 * cellHeightCompensation, 1.);                                                   // 0.025 dust/smoke
 
@@ -95,7 +95,7 @@ void main()
 
       // longwave / IR calculation
       float IR_down = clamp(sanitizeFloat(texture(lightTex, uvU)[IR_DOWN], 0.0), 0.0, 2500.0);
-      float IR_up;
+      float IR_up = 0.0;
 
       if (wall[VERT_DISTANCE] == 1) { // 1 above surface
 
@@ -133,7 +133,7 @@ void main()
           net_heating += (IR_up - IR_down) * lightHeatingConst;
         } else {
 
-          float emissivity;                                   // how opage it is too ir, the rest is let trough, no
+          float emissivity = 0.0;                             // how opage it is too ir, the rest is let trough, no
                                                               // reflection
           emissivity = greenhouseGases;                       // greenhouse gasses
           emissivity += totalW * waterGreenHouseEffect;       // water vapor

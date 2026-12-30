@@ -58,9 +58,9 @@ uniform vec4 realWorldSounding_Wv[126];
 uniform vec4 realWorldSounding_Velv[126];
 
 float getInitialT(int y) { return initial_Tv[y / 4][y % 4]; }
-float getRealWorldSounding_T(int y) { return (realWorldSounding_Tv[y / 4][y % 4] + realWorldSounding_Tv[(y - 1) / 4][(y - 1) % 4]) / 2.; }
-float getRealWorldSounding_W(int y) { return (realWorldSounding_Wv[y / 4][y % 4] + realWorldSounding_Wv[(y - 1) / 4][(y - 1) % 4]) / 2.; }
-float getRealWorldSounding_Vel(int y) { return (realWorldSounding_Velv[y / 4][y % 4] + realWorldSounding_Velv[(y - 1) / 4][(y - 1) % 4]) / 2.; }
+float getRealWorldSounding_T(int y) { int ym = max(y - 1, 0); return (realWorldSounding_Tv[y / 4][y % 4] + realWorldSounding_Tv[ym / 4][ym % 4]) / 2.; }
+float getRealWorldSounding_W(int y) { int ym = max(y - 1, 0); return (realWorldSounding_Wv[y / 4][y % 4] + realWorldSounding_Wv[ym / 4][ym % 4]) / 2.; }
+float getRealWorldSounding_Vel(int y) { int ym = max(y - 1, 0); return (realWorldSounding_Velv[y / 4][y % 4] + realWorldSounding_Velv[ym / 4][ym % 4]) / 2.; }
 
 #include "common.glsl"
 
@@ -222,7 +222,7 @@ void main()
 
     float overSaturation = excessWater - water[CLOUD]; // amount of water vapor that should condence, but hasn't yet
 
-    float condensation;
+    float condensation = 0.0;
 
     if (overSaturation < 0.) {                          // evaporation
       condensation = overSaturation * 0.20;             // evaporation is rapid
@@ -555,7 +555,7 @@ void main()
   }
 
   if (airplaneValues[3] < 0.0 || airplaneValues[3] > 0.9) {
-    vec2 vecFromPlane;
+    vec2 vecFromPlane = vec2(0.0);
 
     if (wrapHorizontally) {
       vecFromPlane = vec2(absHorizontalDist(airplaneValues.x, texCoord.x), airplaneValues.y - texCoord.y);

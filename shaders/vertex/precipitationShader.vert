@@ -3,9 +3,9 @@ precision highp float;
 precision highp sampler2D;
 precision highp isampler2D;
 
-in vec2 dropPosition;
-in vec2 mass; //[0] water   [1] ice
-in float density;
+layout(location = 0) in vec2 dropPosition;
+layout(location = 1) in vec2 mass; //[0] water   [1] ice
+layout(location = 2) in float density;
 
 // transform feedback varyings (exact 5-float save-compatible layout):
 out vec2 position_out;
@@ -13,15 +13,15 @@ out vec2 mass_out;
 out float density_out;
 
 // via fragment shader to feedback framebuffers for feedback to fluid & renderer:
-out vec4 feedback;   // [MASS, HEAT, VAPOR, lightningIntensity]
+out vec4 feedback;   // [MASS, HEAT, VAPOR, lightningIntensity / inactiveBinCount]
 out vec4 deposition; // [RAIN_DEPOSITION, SNOW_DEPOSITION, HAIL_DEPOSITION, FREEZING_RAIN_DEPOSITION]
 out vec4 precipType; // [PHASE_RAIN, PHASE_SNOW, PHASE_PELLET, PHASE_HAIL]
 flat out float v_isSprite; // 1.0 for 12x12 cloud feedback sprites, 0.0 for 1x1 count/lightning pixels
 
-vec2 texCoord;
-vec4 water;
-vec4 base;
-float realTemp;
+vec2 texCoord = vec2(0.0);
+vec4 water = vec4(0.0);
+vec4 base = vec4(0.0, 0.0, 0.0, 288.0);
+float realTemp = 288.0;
 
 uniform sampler2D baseTex;
 uniform sampler2D waterTex;
@@ -54,9 +54,9 @@ uniform float evapRate;           // 0.0008
 
 #include "common.glsl"
 
-vec2 newPos;
-vec2 newMass;
-float newDensity;
+vec2 newPos = vec2(0.0);
+vec2 newMass = vec2(-2.0, 0.0);
+float newDensity = 1.0;
 
 bool isActive = true;
 bool spawned = false;
@@ -133,8 +133,8 @@ void main()
     uint iterU = uint(max(iterNum, 0.0));
     uint hx = hash(vidU * 747796405u + iterU * 2891336453u + 1013904223u);
     uint hy = hash((vidU ^ (iterU * 1664525u)) * 277803737u + 2246822519u);
-    texCoord = vec2(float(hx & 0x00FFFFFFu) / 16777216.0,
-                    float(hy & 0x00FFFFFFu) / 16777216.0);
+    texCoord = wrapSimUv(vec2(float(hx & 0x00FFFFFFu) / 16777216.0,
+                              float(hy & 0x00FFFFFFu) / 16777216.0));
 
     // Sample water first so clear-sky and wall inactive droplets skip baseTex/wallTex fetches entirely
     water = texture(waterTex, texCoord);
@@ -160,7 +160,7 @@ void main()
           float rawExcess = water[CLOUD] - threshold;
           // Convex onset ramp over first 0.25 above threshold suppresses marginal wisps; sublinear cap distributes across thick cloud bases
           float onsetRamp = smoothstep(0.0, 0.25, rawExcess);
-          float cloudExcess = onsetRamp * pow(min(rawExcess, 2.5), 0.72);
+          float cloudExcess = onsetRamp * pow(max(min(rawExcess, 2.5), 1e-6), 0.72);
           float spawnChance = (cloudExcess / effInactive) * resolution.x * resolution.y * spawnChanceMult * 1.25;
           spawnChance = min(spawnChance, 0.22);
 
@@ -227,9 +227,12 @@ void main()
       isActive = false;
       if (u_countInactive != 0) {
         gl_PointSize = 1.0;
-        // Scale by 1/64 so RGBA16F additive blending on mobile GPUs stays exact well below the 2048 half-float ULP ceiling
-        feedback[MASS] = 0.015625;
-        gl_Position = vec4(vec2(-1. + texelSize.x, -1. + texelSize.y), 0.0, 1.0);
+        // Spread inactive count across 64 bins at (x=2..65, y=0) on channel .a (completely isolated from
+        // sprite MASS feedback and lightning pixel (1,0)). Exact integers in RGBA16F up to 131,072 droplets!
+        int bin = int(uint(gl_VertexID) & 63u);
+        int binX = min(2 + bin, max(int(resolution.x) - 1, 2));
+        feedback = vec4(0.0, 0.0, 0.0, 1.0);
+        gl_Position = vec4(-1.0 + (float(binX) * 2.0 + 1.0) * texelSize.x, -1.0 + texelSize.y, 0.0, 1.0);
       } else {
         gl_PointSize = 1.0;
         gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
@@ -564,7 +567,7 @@ void main()
         float curPhysDens = isHail ? 0.917 : clamp(newDensity, 0.10, 1.0);
         float curRad = pow(max(totalMass, 0.01) / curPhysDens, 1.0 / 3.0);
 
-        float termMult;
+        float termMult = 1.0;
         if (isHail) {
           // Terminal fall velocity of hail scales with sqrt(diameter * density) (~12 m/s pea -> ~30 m/s large hail)
           termMult = clamp(1.65 * sqrt(curRad * curPhysDens) * mix(0.90, 1.14, idSeed), 1.55, 3.65);
