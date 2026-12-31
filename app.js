@@ -5065,6 +5065,32 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
         hudPauseBtn.classList.toggle('active', guiControls.paused);
       };
     }
+    const hudSlowBtn = document.getElementById('hudSlowBtn');
+    const hudFastBtn = document.getElementById('hudFastBtn');
+    if (hudSlowBtn) {
+      hudSlowBtn.onclick = () => {
+        guiControls.auto_IterPerFrame = false;
+        adjIterPerFrame(-1);
+        hudSlowBtn.classList.add('active');
+        setTimeout(() => hudSlowBtn.classList.remove('active'), 160);
+      };
+    }
+    if (hudFastBtn) {
+      hudFastBtn.onclick = () => {
+        if (guiControls.paused) {
+          guiControls.paused = false;
+          handlePause();
+          if (hudPauseBtn) {
+            hudPauseBtn.textContent = '⏸';
+            hudPauseBtn.classList.remove('active');
+          }
+        }
+        guiControls.auto_IterPerFrame = false;
+        adjIterPerFrame(1);
+        hudFastBtn.classList.add('active');
+        setTimeout(() => hudFastBtn.classList.remove('active'), 160);
+      };
+    }
 
     toolChips.forEach((chip) => {
       chip.onclick = () => {
@@ -5990,6 +6016,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
         }
       }
     }
+    return simYpos;
   }
 
   function eraseNearestWeatherStation(clientX, clientY)
@@ -6111,6 +6138,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       } else if (guiControls.tool == 'TOOL_STATION') {
         touchPanning = false;
         leftMousePressed = false;
+        setMouseFromClient(event.touches[0].clientX, event.touches[0].clientY, false);
+        syncSimMouseImmediate();
         if (ctrlPressed || touchInvertActive || penBarrelInverted) {
           eraseNearestWeatherStation(event.touches[0].clientX, event.touches[0].clientY);
         } else {
