@@ -14,7 +14,7 @@
     <script type="text/javascript" src="libraries/pako.min.js"></script>
     <script type="text/javascript" src="libraries/chart.js"></script>
     <script type="text/javascript" src="libraries/chartjs-adapter-date-fns.js"></script>
-    <script type="text/javascript" src="app.js?v=physupg27"></script>
+    <script type="text/javascript" src="app.js?v=physupg28"></script>
     <link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
     <style>
         :root {
@@ -662,6 +662,56 @@
             color: #f8fafc;
             text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
             contain: layout style;
+        }
+
+        .sim-speed-pill {
+            position: fixed;
+            top: max(10px, env(safe-area-inset-top));
+            right: max(10px, env(safe-area-inset-right));
+            z-index: 16;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px 6px;
+            border-radius: 999px;
+            background: rgba(12, 22, 42, 0.58);
+            backdrop-filter: blur(12px) saturate(160%);
+            -webkit-backdrop-filter: blur(12px) saturate(160%);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            color: #f8fafc;
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.32);
+        }
+
+        .sim-speed-pill .speed-btn {
+            appearance: none;
+            border: 0;
+            background: rgba(255, 255, 255, 0.10);
+            color: #fff;
+            border-radius: 999px;
+            width: 28px;
+            height: 28px;
+            font-size: 13px;
+            line-height: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            padding: 0;
+        }
+
+        .sim-speed-pill .speed-btn:active,
+        .sim-speed-pill .speed-btn.active {
+            background: rgba(56, 189, 248, 0.42);
+        }
+
+        .sim-speed-pill .speed-label {
+            font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+            font-size: 13px;
+            font-weight: 700;
+            min-width: 28px;
+            text-align: center;
+            color: #bae6fd;
+            padding: 0 2px;
         }
 
         #liquidGlassSvgDefs {
@@ -1805,11 +1855,15 @@
     </div>
 
     <!-- Compact Liquid Glass / Classic Bottom Dock -->
+    <div id="topSpeedBar" class="sim-speed-pill" aria-label="Simulation speed">
+        <button id="hudSlowBtn" class="speed-btn" type="button" title="Slow Down">⏪</button>
+        <span id="hudSpeedLabel" class="speed-label">x1</span>
+        <button id="hudFastBtn" class="speed-btn" type="button" title="Speed Up">⏩</button>
+    </div>
+
     <button id="mobileHudToggle" type="button">Controls ▲</button>
     <div id="mobileHud">
         <button id="hudPauseBtn" class="dock-btn icon-only" type="button" title="Pause / Play">⏸</button>
-        <button id="hudSlowBtn" class="dock-btn icon-only" type="button" title="Slow Down">⏪</button>
-        <button id="hudFastBtn" class="dock-btn icon-only" type="button" title="Speed Up">⏩</button>
         <button id="hudToolsBtn" class="dock-btn" type="button">✋ Pan</button>
         <button id="hudViewBtn" class="dock-btn" type="button">🌤️ View</button>
         <button id="hudPlaneBtn" class="dock-btn icon-only" type="button" title="Flight Mode">✈️</button>

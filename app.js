@@ -5067,10 +5067,17 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     }
     const hudSlowBtn = document.getElementById('hudSlowBtn');
     const hudFastBtn = document.getElementById('hudFastBtn');
+    const hudSpeedLabel = document.getElementById('hudSpeedLabel');
+    const syncSpeedLabel = () => {
+      if (hudSpeedLabel)
+        hudSpeedLabel.textContent = 'x' + Math.max(1, Math.round(guiControls.IterPerFrame || 1));
+    };
+    syncSpeedLabel();
     if (hudSlowBtn) {
       hudSlowBtn.onclick = () => {
         guiControls.auto_IterPerFrame = false;
         adjIterPerFrame(-1);
+        syncSpeedLabel();
         hudSlowBtn.classList.add('active');
         setTimeout(() => hudSlowBtn.classList.remove('active'), 160);
       };
@@ -5087,6 +5094,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
         }
         guiControls.auto_IterPerFrame = false;
         adjIterPerFrame(1);
+        syncSpeedLabel();
         hudFastBtn.classList.add('active');
         setTimeout(() => hudFastBtn.classList.remove('active'), 160);
       };
