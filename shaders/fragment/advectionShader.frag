@@ -52,15 +52,12 @@ uniform vec2 resolution;
 
 vec2 texelSize;
 
-uniform vec4 initial_Tv[126];
-uniform vec4 realWorldSounding_Tv[126];
-uniform vec4 realWorldSounding_Wv[126];
-uniform vec4 realWorldSounding_Velv[126];
+uniform sampler2D soundingTex; // 504x1 RGBA32F: (initial_T, real_T, real_W, real_Vel)
 
-float getInitialT(int y) { return initial_Tv[y / 4][y % 4]; }
-float getRealWorldSounding_T(int y) { int ym = max(y - 1, 0); return (realWorldSounding_Tv[y / 4][y % 4] + realWorldSounding_Tv[ym / 4][ym % 4]) / 2.; }
-float getRealWorldSounding_W(int y) { int ym = max(y - 1, 0); return (realWorldSounding_Wv[y / 4][y % 4] + realWorldSounding_Wv[ym / 4][ym % 4]) / 2.; }
-float getRealWorldSounding_Vel(int y) { int ym = max(y - 1, 0); return (realWorldSounding_Velv[y / 4][y % 4] + realWorldSounding_Velv[ym / 4][ym % 4]) / 2.; }
+float getInitialT(int y) { return texelFetch(soundingTex, ivec2(clamp(y, 0, 503), 0), 0).r; }
+float getRealWorldSounding_T(int y) { int y0 = clamp(y, 0, 503); int ym = max(y0 - 1, 0); return 0.5 * (texelFetch(soundingTex, ivec2(y0, 0), 0).g + texelFetch(soundingTex, ivec2(ym, 0), 0).g); }
+float getRealWorldSounding_W(int y) { int y0 = clamp(y, 0, 503); int ym = max(y0 - 1, 0); return 0.5 * (texelFetch(soundingTex, ivec2(y0, 0), 0).b + texelFetch(soundingTex, ivec2(ym, 0), 0).b); }
+float getRealWorldSounding_Vel(int y) { int y0 = clamp(y, 0, 503); int ym = max(y0 - 1, 0); return 0.5 * (texelFetch(soundingTex, ivec2(y0, 0), 0).a + texelFetch(soundingTex, ivec2(ym, 0), 0).a); }
 
 #include "common.glsl"
 
