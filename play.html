@@ -14,7 +14,7 @@
     <script type="text/javascript" src="libraries/pako.min.js"></script>
     <script type="text/javascript" src="libraries/chart.js"></script>
     <script type="text/javascript" src="libraries/chartjs-adapter-date-fns.js"></script>
-    <script type="text/javascript" src="app.js?v=physupg29"></script>
+    <script type="text/javascript" src="app.js?v=physupg30"></script>
     <link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
     <style>
         :root {
@@ -669,7 +669,7 @@
             top: max(10px, env(safe-area-inset-top));
             right: max(10px, env(safe-area-inset-right));
             z-index: 16;
-            display: inline-flex;
+            display: none;
             align-items: center;
             gap: 4px;
             padding: 3px 6px;
@@ -999,6 +999,7 @@
         body.liquid-glass #mobileHudToggle,
         body.liquid-glass #setupBanner,
         body.liquid-glass #airplaneTouchHud,
+        body.liquid-glass #topSpeedBar,
         body.liquid-glass .sim-clock-pill {
             background: radial-gradient(220px circle at var(--lg-mx, 50%) var(--lg-my, 0%), rgba(255, 255, 255, 0.07), transparent 68%);
             border: 1px solid rgba(255, 255, 255, 0.16);

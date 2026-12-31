@@ -4900,9 +4900,12 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     const setupBanner = document.getElementById('setupBanner');
     const mobileHud = document.getElementById('mobileHud');
     const mobileHudToggle = document.getElementById('mobileHudToggle');
+    const topSpeedBar = document.getElementById('topSpeedBar');
     if (SETUP_MODE) {
       if (setupBanner)
         setupBanner.style.display = 'flex';
+      if (topSpeedBar)
+        topSpeedBar.style.display = 'none';
       if (mobileHud)
         mobileHud.style.display = 'none';
       if (mobileHudToggle)
@@ -4910,6 +4913,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     } else {
       if (setupBanner)
         setupBanner.style.display = 'none';
+      if (topSpeedBar)
+        topSpeedBar.style.display = 'inline-flex';
       if (isMobileDevice || window.innerWidth <= 960) {
         if (mobileHud)
           mobileHud.style.display = 'flex';
