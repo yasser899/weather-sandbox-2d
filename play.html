@@ -14,7 +14,7 @@
     <script type="text/javascript" src="libraries/pako.min.js"></script>
     <script type="text/javascript" src="libraries/chart.js"></script>
     <script type="text/javascript" src="libraries/chartjs-adapter-date-fns.js"></script>
-    <script type="text/javascript" src="app.js?v=physupg28"></script>
+    <script type="text/javascript" src="app.js?v=physupg29"></script>
     <link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
     <style>
         :root {
@@ -690,7 +690,8 @@
             border-radius: 999px;
             width: 28px;
             height: 28px;
-            font-size: 13px;
+            font-size: 17px;
+            font-weight: 600;
             line-height: 1;
             display: inline-flex;
             align-items: center;
@@ -1856,9 +1857,9 @@
 
     <!-- Compact Liquid Glass / Classic Bottom Dock -->
     <div id="topSpeedBar" class="sim-speed-pill" aria-label="Simulation speed">
-        <button id="hudSlowBtn" class="speed-btn" type="button" title="Slow Down">⏪</button>
+        <button id="hudSlowBtn" class="speed-btn" type="button" title="Slow Down">−</button>
         <span id="hudSpeedLabel" class="speed-label">x1</span>
-        <button id="hudFastBtn" class="speed-btn" type="button" title="Speed Up">⏩</button>
+        <button id="hudFastBtn" class="speed-btn" type="button" title="Speed Up">+</button>
     </div>
 
     <button id="mobileHudToggle" type="button">Controls ▲</button>
