@@ -616,7 +616,7 @@ void main()
         //  - Flows SURF_RUNOFF downhill into flat basins & depressions (real puddle formation!)
         //  - Slightly sloughs loose dry snow off steep slopes onto flatter ledges below
         if (int(iterNum) % 4 == 0) {
-          const float snowSmoothingRate = 0.045;
+          const float snowSmoothingRate = 0.085;
           const float moistureSmoothingRate = 0.032;
           const float phaseSmoothingRate = 0.055;
 
@@ -653,17 +653,22 @@ void main()
                   runoffDelta -= min(precipPhase[SURF_RUNOFF], (-headDiff) * 0.045);
                 }
 
-                // Gentle gravity sloughing of loose dry snow down steep slopes onto shelves/valleys
-                if (dy > 0 && nWater[SNOW] > 1.2) {
-                  snowSloughDelta += nWater[SNOW] * 0.008 * drySnowFactor;
-                } else if (dy < 0 && water[SNOW] > 1.2) {
-                  snowSloughDelta -= water[SNOW] * 0.008 * drySnowFactor;
+                // Real gravity-driven angle-of-repose sloughing: loose snow slides off steep slopes into valleys & levels sharp drifts
+                if (dy > 0 && nWater[SNOW] > 0.18) {
+                  float excess = nWater[SNOW] - water[SNOW] * 0.45;
+                  snowSloughDelta += max(excess, 0.0) * 0.022 * drySnowFactor;
+                } else if (dy < 0 && water[SNOW] > 0.18) {
+                  float excess = water[SNOW] - nWater[SNOW] * 0.45;
+                  snowSloughDelta -= max(excess, 0.0) * 0.022 * drySnowFactor;
+                } else if (dy == 0) {
+                  snowSloughDelta += (nWater[SNOW] - water[SNOW]) * 0.012 * drySnowFactor;
                 }
                 break; // at most one surface cell per adjacent column
               }
             }
           }
           if (numNeighbors > 0.0) { // prevent divide by 0
+            snowSloughDelta = clamp(snowSloughDelta, -water[SNOW] * 0.12, 0.65);
             water[SNOW] = clamp(max(water[SNOW] + (totalNeighborSnow / numNeighbors - water[SNOW]) * snowSmoothingRate + snowSloughDelta, 0.0), 0.0, 4000.0);
             water[SOIL_MOISTURE] = clamp(water[SOIL_MOISTURE] + (totalNeighborSoilMoisture / numNeighbors - water[SOIL_MOISTURE]) * moistureSmoothingRate, 0.0, 1000.0);
             water[GROUND_TEMP] = clamp(water[GROUND_TEMP] + (totalNeighborGroundT / numNeighbors - water[GROUND_TEMP]) * 0.025, CtoK(-60.0), CtoK(65.0));

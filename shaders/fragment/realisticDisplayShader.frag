@@ -106,7 +106,7 @@ float evalSnowThickness(float snowVal, float slushAmt, float slopeSteep, float w
     return 0.0;
   float drift = evalSnowDriftNoise(worldX);
   float slushCompact = mix(1.0, 0.56, clamp(slushAmt, 0.0, 1.0));
-  float slopeHold = mix(1.0, 0.52, clamp(slopeSteep, 0.0, 1.0));
+  float slopeHold = mix(1.0, 0.34, clamp(slopeSteep, 0.0, 1.0));
   return clamp(pow(max(snowNorm, 1e-6), 1.15) * 0.52, 0.0, 0.92) * drift * slushCompact * slopeHold;
 }
 
@@ -1023,10 +1023,10 @@ void main()
               texCol = vec4(0.0);
           }
 
-          if (effSnowH > 0.008 && dSnowSurf >= 0.0 && dSnowSurf < effSnowH + cellPx * 1.5) {
-            float feather = max(cellPx * 1.15, 0.045);
+          if (effSnowH > 0.008 && dSnowSurf >= 0.0 && dSnowSurf < effSnowH + cellPx * 1.6) {
+            float feather = max(cellPx * 1.35, 0.065);
             float snowEdge = 1.0 - smoothstep(max(effSnowH - feather, 0.0), effSnowH + feather, dSnowSurf);
-            snowEdge *= smoothstep(0.015, 0.14, snowDepthNorm);
+            snowEdge *= smoothstep(0.06, 0.68, snowDepthNorm);
             float microGrain = texture(noiseTex, vec2(fragCoord.x * 0.42, dSnowSurf * 0.85)).r;
             float distNorm = clamp(dSnowSurf / max(effSnowH, 0.02), 0.0, 1.0);
             vec3 snowBlanketCol = evalSnowAlbedo(snowDepthNorm, slushAmt, distNorm, microGrain);
@@ -1129,9 +1129,9 @@ void main()
           }
           float snowCornerNorm = clamp(snowCorner / fullWhiteSnowHeight, 0.0, 2.2);
           float effSnowH = evalSnowThickness(snowCorner, slushCorner, 0.55, fragCoord.x);
-          if (effSnowH > 0.008 && dCorner < effSnowH + cellPx * 1.5) {
-            float feather = max(cellPx * 1.15, 0.045);
-            float snowEdge = (1.0 - smoothstep(max(effSnowH - feather, 0.0), effSnowH + feather, dCorner)) * smoothstep(0.015, 0.14, snowCornerNorm);
+          if (effSnowH > 0.008 && dCorner < effSnowH + cellPx * 1.6) {
+            float feather = max(cellPx * 1.35, 0.065);
+            float snowEdge = (1.0 - smoothstep(max(effSnowH - feather, 0.0), effSnowH + feather, dCorner)) * smoothstep(0.06, 0.68, snowCornerNorm);
             if (snowEdge > 0.02) {
               float microGrain = texture(noiseTex, vec2(fragCoord.x * 0.42, dCorner * 0.85)).r;
               float distNorm = clamp(dCorner / max(effSnowH, 0.02), 0.0, 1.0);
