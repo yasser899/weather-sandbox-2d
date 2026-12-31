@@ -113,13 +113,16 @@ void main()
   }
 
   vec4 waterSample = texture(waterTex, simUv);
-  // Sample cloud density slightly below the droplet too so particles do NOT float visibly across cloud tops or dense cloud faces
+  // Sample cloud density slightly below the droplet too so particles do NOT float visibly across cloud tops or dense cloud faces.
+  // IMPORTANT: In ground/wall cells (wall[1] == 0), waterTex.y stores GROUND_TEMP (~288 K), NOT cloud water!
   vec2 uvBelow1 = vec2(simUv.x, max(simUv.y - texelSize.y * 2.0, texelSize.y * 0.5));
   vec2 uvBelow2 = vec2(simUv.x, max(simUv.y - texelSize.y * 5.0, texelSize.y * 0.5));
   vec2 uvAbove1 = vec2(simUv.x, min(simUv.y + texelSize.y * 2.5, 1.0 - texelSize.y * 0.5));
-  float localCloud = max(waterSample.y, 0.0);
-  float cloudBelow = max(texture(waterTex, uvBelow1).y, texture(waterTex, uvBelow2).y * 0.85);
-  float cloudAbove = max(texture(waterTex, uvAbove1).y, 0.0);
+  float localCloud = (wallSample[1] != 0) ? max(waterSample.y, 0.0) : 0.0;
+  float cB1 = (texture(wallTex, uvBelow1)[1] != 0) ? max(texture(waterTex, uvBelow1).y, 0.0) : 0.0;
+  float cB2 = (texture(wallTex, uvBelow2)[1] != 0) ? max(texture(waterTex, uvBelow2).y, 0.0) : 0.0;
+  float cloudBelow = max(cB1, cB2 * 0.85);
+  float cloudAbove = (texture(wallTex, uvAbove1)[1] != 0) ? max(texture(waterTex, uvAbove1).y, 0.0) : 0.0;
 
   // Smooth physical cloud occlusion: completely hidden inside opaque clouds, softly emerging strictly beneath cloud base
   float selfCloudFade = 1.0 - smoothstep(0.035, 0.28, localCloud);
