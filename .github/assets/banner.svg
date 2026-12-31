@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="WCS2D — Weather Command Simulator 2D">
+  <defs>
+    <!-- Deep Atmospheric Sky Base -->
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#040914"/>
+      <stop offset="48%" stop-color="#09182e"/>
+      <stop offset="100%" stop-color="#061121"/>
+    </linearGradient>
+
+    <!-- Ambient Refraction Orbs -->
+    <radialGradient id="orbBlue" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.52"/>
+      <stop offset="55%" stop-color="#0284c7" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#0284c7" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbSky" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#93c5fd" stop-opacity="0.42"/>
+      <stop offset="60%" stop-color="#2563eb" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#2563eb" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orbWarm" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#ea580c" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#ea580c" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Frosted Glass Panel Fill -->
+    <linearGradient id="glassFill" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="35%" stop-color="#e0f2fe" stop-opacity="0.06"/>
+      <stop offset="70%" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#bae6fd" stop-opacity="0.10"/>
+    </linearGradient>
+
+    <!-- Specular Border Rim -->
+    <linearGradient id="glassBorder" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.52"/>
+      <stop offset="35%" stop-color="#7dd3fc" stop-opacity="0.26"/>
+      <stop offset="75%" stop-color="#ffffff" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.32"/>
+    </linearGradient>
+
+    <!-- Top Reflection Highlight -->
+    <linearGradient id="topSheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Radar Sweep -->
+    <radialGradient id="sweep" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0.04"/>
+    </radialGradient>
+
+    <!-- Soft Drop Shadow -->
+    <filter id="cardShadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#000000" flood-opacity="0.48"/>
+    </filter>
+    <filter id="softBlur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="28"/>
+    </filter>
+    <clipPath id="cardClip">
+      <rect x="64" y="36" width="1072" height="288" rx="34"/>
+    </clipPath>
+    <clipPath id="outerClip">
+      <rect width="1200" height="360" rx="22"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#outerClip)">
+    <!-- Background -->
+    <rect width="1200" height="360" fill="url(#bg)"/>
+
+    <!-- Ambient Glowing Orbs (visible through translucent glass) -->
+    <ellipse cx="260" cy="70" rx="320" ry="210" fill="url(#orbBlue)" filter="url(#softBlur)"/>
+    <ellipse cx="970" cy="110" rx="280" ry="220" fill="url(#orbSky)" filter="url(#softBlur)"/>
+    <ellipse cx="640" cy="340" rx="380" ry="160" fill="url(#orbWarm)" filter="url(#softBlur)"/>
+
+    <!-- Subtle outer rim -->
+    <rect x="1" y="1" width="1198" height="358" rx="21" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+
+    <!-- Layered Secondary Back Glass Card -->
+    <rect x="92" y="54" width="1016" height="278" rx="30" fill="#ffffff" fill-opacity="0.025" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1"/>
+
+    <!-- Main Frosted Glass Card -->
+    <g filter="url(#cardShadow)">
+      <rect x="64" y="36" width="1072" height="288" rx="34" fill="url(#glassFill)" stroke="url(#glassBorder)" stroke-width="1.5"/>
+    </g>
+
+    <!-- Inside Glass Reflection -->
+    <g clip-path="url(#cardClip)">
+      <rect x="64" y="36" width="1072" height="120" fill="url(#topSheen)"/>
+      <line x1="120" y1="37" x2="1080" y2="37" stroke="#ffffff" stroke-opacity="0.58" stroke-width="1.2"/>
+      <!-- Subtle diagonal sheen -->
+      <polygon points="64,36 420,36 220,324 64,324" fill="#ffffff" fill-opacity="0.03"/>
+      <!-- Decorative radar arcs on right -->
+      <circle cx="990" cy="180" r="140" fill="none" stroke="#7dd3fc" stroke-opacity="0.09" stroke-width="1"/>
+      <circle cx="990" cy="180" r="95" fill="none" stroke="#7dd3fc" stroke-opacity="0.11" stroke-width="1"/>
+      <circle cx="990" cy="180" r="50" fill="none" stroke="#7dd3fc" stroke-opacity="0.14" stroke-width="1"/>
+    </g>
+
+    <!-- WCS2D Radar Logo Emblem inside Glass Tile -->
+    <g transform="translate(128, 108)">
+      <rect width="144" height="144" rx="32" fill="#071324" fill-opacity="0.62" stroke="url(#glassBorder)" stroke-width="1.5"/>
+      <line x1="22" y1="1" x2="122" y2="1" stroke="#ffffff" stroke-opacity="0.48" stroke-width="1"/>
+      <circle cx="72" cy="72" r="46" fill="none" stroke="#38bdf8" stroke-opacity="0.34" stroke-width="1.5"/>
+      <circle cx="72" cy="72" r="30" fill="none" stroke="#38bdf8" stroke-opacity="0.30" stroke-width="1.2"/>
+      <circle cx="72" cy="72" r="14" fill="none" stroke="#38bdf8" stroke-opacity="0.28" stroke-width="1"/>
+      <line x1="72" y1="22" x2="72" y2="122" stroke="#7dd3fc" stroke-opacity="0.2" stroke-width="1"/>
+      <line x1="22" y1="72" x2="122" y2="72" stroke="#7dd3fc" stroke-opacity="0.2" stroke-width="1"/>
+      <path d="M72 72 L72 26 A46 46 0 0 1 112 49 Z" fill="url(#sweep)"/>
+      <line x1="72" y1="72" x2="112" y2="49" stroke="#7dd3fc" stroke-width="2.5" stroke-linecap="round"/>
+      <path d="M47 85c0-7.2 5.8-13 13-13 2.5-5.6 8.1-9.5 14.6-9.5 8.6 0 15.6 6.5 16.2 14.9 4.7.9 7.9 5 7.9 9.9 0 5.6-4.5 10.2-10.2 10.2H57.2C51.6 97.5 47 92.2 47 85z" fill="#f0f9ff" fill-opacity="0.94"/>
+      <circle cx="72" cy="72" r="4.5" fill="#38bdf8"/>
+    </g>
+
+    <!-- Typography -->
+    <g transform="translate(316, 118)">
+      <!-- Pill eyebrow -->
+      <rect x="0" y="0" width="236" height="30" rx="15" fill="#ffffff" fill-opacity="0.09" stroke="#7dd3fc" stroke-opacity="0.34" stroke-width="1"/>
+      <circle cx="16" cy="15" r="4" fill="#38bdf8"/>
+      <text x="30" y="19.5" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="11.5" font-weight="600" letter-spacing="1.6" fill="#bae6fd">WEBGL2 · BUILD V20</text>
+
+      <!-- Main Title -->
+      <text x="0" y="96" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="68" font-weight="800" letter-spacing="-2" fill="#f8fafc">WCS2D</text>
+
+      <!-- Subtitle -->
+      <text x="2" y="128" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="18.5" font-weight="600" letter-spacing="4.2" fill="#7dd3fc">WEATHER COMMAND SIMULATOR 2D</text>
+
+      <!-- Descriptor -->
+      <text x="2" y="160" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="15.5" font-weight="400" fill="#cbd5e1" fill-opacity="0.88">Interactive 2D WebGL2 Fluid &amp; Atmospheric Weather Simulation</text>
+    </g>
+  </g>
+</svg>
