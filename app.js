@@ -8084,9 +8084,13 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       panelCount = pushGlassElement(panelCount, lgElGraph, cssH, 16, 10, 0.36, 20, 0.34, 0.72, 0.75, false);
     }
 
-    // 2. Clock Pill (z-index 15)
+    // 2. Clock Pill (z-index 15) + Top Speed Pill (z-index 16)
     if (clockEl && guiControls.dayNightCycle) {
       panelCount = pushGlassElement(panelCount, clockEl, cssH, -1, 10, 0.28, 20, 0.26, 0.85, 0.90, true);
+    }
+    const lgTopSpeedBar = document.getElementById('topSpeedBar');
+    if (lgTopSpeedBar && !SETUP_MODE) {
+      panelCount = pushGlassElement(panelCount, lgTopSpeedBar, cssH, -1, 10, 0.28, 20, 0.26, 0.85, 0.90, true);
     }
 
     // 3. Weather Station History Charts (z-index 28)
