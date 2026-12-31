@@ -551,7 +551,7 @@ void main()
           float snowStick = snowDep * stickEff;
           float snowMeltedOnContact = snowDep - snowStick;
 
-          water[SNOW] = clamp(water[SNOW] + snowStick * snowMassToHeight * 2.8, 0.0, 4000.0);
+          water[SNOW] = clamp(water[SNOW] + snowStick * snowMassToHeight * 0.65, 0.0, 4000.0);
           totalLiquidAdd += snowMeltedOnContact * 0.25;
           runoffPulse += snowMeltedOnContact * 0.35;
           // Gentle contact cooling from falling/melting snow (avoids flash-freezing warm summer terrain)
@@ -584,7 +584,7 @@ void main()
 
         // Hail / sleet ground accumulation & gradual melting
         if (hailDep > 0.0) {
-          precipPhase[SURF_HAIL] = clamp(precipPhase[SURF_HAIL] + hailDep * 0.65, 0.0, 10.0);
+          precipPhase[SURF_HAIL] = clamp(precipPhase[SURF_HAIL] + hailDep * 0.16, 0.0, 10.0);
           water[GROUND_TEMP] = max(water[GROUND_TEMP] - hailDep * 0.006, CtoK(-60.0));
         }
         if (precipPhase[SURF_HAIL] > 0.0 && (surfC > 0.15 || groundC > 0.15)) {

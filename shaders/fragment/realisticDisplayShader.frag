@@ -107,7 +107,7 @@ float evalSnowThickness(float snowVal, float slushAmt, float slopeSteep, float w
   float drift = evalSnowDriftNoise(worldX);
   float slushCompact = mix(1.0, 0.56, clamp(slushAmt, 0.0, 1.0));
   float slopeHold = mix(1.0, 0.52, clamp(slopeSteep, 0.0, 1.0));
-  return clamp(pow(max(snowNorm, 1e-6), 0.62) * 0.62, 0.0, 0.92) * drift * slushCompact * slopeHold;
+  return clamp(pow(max(snowNorm, 1e-6), 1.15) * 0.52, 0.0, 0.92) * drift * slushCompact * slopeHold;
 }
 
 // Physically differentiated dry fresh snow, compacted snowpack, and wet slush albedo with cool-blue shadow troughs & sunlit sparkle
@@ -156,12 +156,12 @@ vec3 getWallColorEx(float depth, float surfDepth, float slopeSteep, float slopeD
   if (snowNorm > 0.003 && surfDepth < 0.99) {
     float driftNoise = evalSnowDriftNoise(fragCoord.x);
     float slopeHold = mix(1.0, 0.66, clamp(slopeSteep, 0.0, 1.0));
-    float maxSkin = mix(0.28, 0.88, clamp(pow(max(snowNorm, 1e-6), 0.58), 0.0, 1.0)) * slopeHold * driftNoise;
+    float maxSkin = mix(0.02, 0.88, clamp(pow(max(snowNorm, 1e-6), 1.10), 0.0, 1.0)) * slopeHold * driftNoise;
     // Subtle dark damp melt rim just beneath thin/melting snow
     float dampRim = (1.0 - smoothstep(maxSkin * 0.45, maxSkin + 0.34, surfDepth)) * mix(0.45, 0.82, surfSlush);
     col *= mix(1.0, 0.68, dampRim * smoothstep(0.01, 0.25, snowNorm));
     float skinMask = 1.0 - smoothstep(maxSkin * 0.14, maxSkin + max(cellPx * 1.15, 0.18), surfDepth);
-    float coverStrength = smoothstep(0.015, 0.26, pow(max(snowNorm, 1e-6), 0.56) * driftNoise * slopeHold);
+    float coverStrength = smoothstep(0.01, 0.65, snowNorm * driftNoise * slopeHold);
     snowMask = clamp(coverStrength * skinMask, 0.0, 1.0);
     float microGrain = texture(noiseTex, vec2(fragCoord.x * 0.42, surfDepth * 0.85)).r;
     float distNorm = clamp(1.0 - surfDepth / max(maxSkin, 0.18), 0.0, 1.0);
@@ -174,8 +174,8 @@ vec3 getWallColorEx(float depth, float surfDepth, float slopeSteep, float slopeD
 
   // Distinct scattered hailstones nestled directly into the terrain surface (wet ground gaps + crisp contact shadows)
   if (surfHail > 0.025 && surfDepth < 0.78) {
-    float hailAmt = smoothstep(0.025, 1.05, surfHail);
-    float hailBand = 1.0 - smoothstep(0.0, mix(0.36, 0.72, hailAmt), surfDepth);
+    float hailAmt = smoothstep(0.04, 1.85, surfHail);
+    float hailBand = 1.0 - smoothstep(0.0, mix(0.12, 0.70, hailAmt), surfDepth);
     // Dampened ground beneath melting hailstones
     col *= mix(1.0, 0.66, hailAmt * hailBand * 0.62);
 
@@ -190,10 +190,10 @@ vec3 getWallColorEx(float depth, float surfDepth, float slopeSteep, float slopeD
       vec2 hf = fract(hg) - 0.5;
       float hh1 = random2d(hcid * 1.37 + vec2(3.7, 8.9 + float(l) * 5.1));
       float hh2 = random2d(hcid * 2.13 + vec2(11.3, 2.1 + float(l) * 9.7));
-      if (hh1 < mix(0.24, 0.82, hailAmt)) {
+      if (hh1 < mix(0.03, 0.82, hailAmt)) {
         vec2 off = vec2(hh2 - 0.5, hh1 - 0.5) * 0.26;
         vec2 sRel = hf - off;
-        float stoneR = mix(0.17, 0.30, hh2) * mix(0.78, 1.12, hailAmt);
+        float stoneR = mix(0.17, 0.30, hh2) * mix(0.55, 1.12, hailAmt);
         float ang = atan(sRel.y, sRel.x) + hh1 * 6.28318;
         float lump = 1.0 + 0.14 * cos(3.0 * ang + hh2 * 6.28) + 0.08 * cos(5.0 * ang + hh1 * 6.28);
         float effR = length(sRel) / lump;
