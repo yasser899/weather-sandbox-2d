@@ -104,8 +104,9 @@ void main()
 
   vec2 simUv = vec2(fract(dropPosition.x * 0.5 + 0.5), clamp(dropPosition.y * 0.5 + 0.5, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
   ivec4 wallSample = texture(wallTex, simUv);
-  // Never render droplets inside or underneath terrain walls (handles signed int8 safely)
-  if (dropPosition.y < -1.0 || dropPosition.y > 1.0 || wallSample[1] == 0) {
+  ivec4 wallAbove = texture(wallTex, vec2(simUv.x, min(simUv.y + texelSize.y, 1.0 - texelSize.y * 0.5)));
+  // Only hide droplets buried below the surface row so particles visually make contact with the ground (no gap!)
+  if (dropPosition.y < -1.0 || dropPosition.y > 1.0 || (wallSample[1] == 0 && wallAbove[1] == 0)) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 1.0;
     return;
