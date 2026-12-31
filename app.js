@@ -7839,7 +7839,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
 
   // Cached Liquid Glass panel layout + merged disjoint scissor boxes (eliminates per-frame DOM reflows)
   var lgLayoutDirty = true;
-  let lgAnimUntil = 0;
+  var lgAnimUntil = 0;
   let lgCachedPanelCount = 0;
   let lgCachedCssW = 0;
   let lgCachedCssH = 0;
