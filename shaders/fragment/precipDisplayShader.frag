@@ -100,38 +100,38 @@ void main()
     vec3 graupelCol = mix(litCol, v_fogCol, v_fogAmt * 0.64);
     fragmentColor = vec4(graupelCol, alpha);
   } else if (iceFrac >= 0.14) {
-    // 4. Dry Snow vs Wet Snow — ultra-soft, airy, delicate flakes blended by cloud shadow & fog
+    // 4. Dry Snow vs Wet Snow — authentic airy crystalline flakes (delicate 6-fold dendrites when cold/dry, fuller soft clumps when wet)
     float r = length(uv);
     if (r > 0.98)
       discard;
 
     float wetAmt = clamp((1.0 - iceFrac) * 1.38, 0.0, 1.0);
-    float rot = v_seed * 6.28318 + position_out.y * mix(-7.5, 7.5, v_shapeSeed) + position_out.x * 2.0;
+    float rot = v_seed * 6.28318 + position_out.y * mix(-7.5, 7.5, v_shapeSeed) + position_out.x * 2.2;
     float ang = atan(uv.y, uv.x) + rot;
 
-    float softLobe = 0.0;
-    if (v_shapeSeed < 0.42) {
-      softLobe = 0.08 * cos(3.0 * ang + v_seed * 6.28) + 0.04 * cos(5.0 * ang);
-    } else if (v_shapeSeed < 0.72) {
-      softLobe = 0.08 * cos(6.0 * ang) + 0.04 * cos(3.0 * ang + v_seed * 6.28);
+    // Subtle natural dendritic star modulation for dry flakes (softens smoothly to rounded wet clumps as wetAmt rises)
+    float dendrite = 0.0;
+    if (v_shapeSeed < 0.45) {
+      dendrite = 0.14 * cos(6.0 * ang) + 0.05 * cos(3.0 * ang + v_seed * 6.28);
+    } else if (v_shapeSeed < 0.76) {
+      dendrite = 0.10 * cos(3.0 * ang + v_seed * 6.28) + 0.06 * cos(6.0 * ang + 0.5);
     } else {
-      softLobe = 0.10 * cos(2.0 * ang + v_seed * 3.14) + 0.05 * cos(4.0 * ang + v_shapeSeed * 6.28);
+      dendrite = 0.11 * cos(2.0 * ang + v_seed * 3.14) + 0.05 * cos(4.0 * ang + v_shapeSeed * 6.28);
     }
-    float petal = 1.0 + softLobe * mix(1.0, 0.42, wetAmt);
+    float petal = 1.0 + dendrite * mix(1.0, 0.35, wetAmt);
     float effR = r / petal;
 
-    // Very soft Gaussian-like feathery radial falloff (no hard cotton balls or gravel!)
-    float softEdge = 1.0 - smoothstep(mix(0.05, 0.12, wetAmt), 0.86, effR);
-    softEdge = pow(clamp(softEdge, 1e-6, 1.0), mix(1.85, 1.45, wetAmt));
-    float innerCore = 0.22 * (1.0 - smoothstep(0.0, 0.38, r));
-    float alpha = clamp(softEdge * 0.78 + innerCore, 0.0, 1.0) * clamp(baseAlpha * mix(0.95, 1.15, wetAmt), 0.12, mix(0.46, 0.54, wetAmt)) * fogSoften;
+    float softEdge = 1.0 - smoothstep(mix(0.06, 0.14, wetAmt), 0.88, effR);
+    softEdge = pow(clamp(softEdge, 1e-6, 1.0), mix(1.70, 1.40, wetAmt));
+    float crystalCore = 0.28 * (1.0 - smoothstep(0.0, 0.36, r));
+    float alpha = clamp(softEdge * 0.80 + crystalCore, 0.0, 1.0) * clamp(baseAlpha * mix(1.02, 1.20, wetAmt), 0.14, mix(0.52, 0.60, wetAmt)) * fogSoften;
     if (alpha < 0.01)
       discard;
 
-    vec3 dryCol = mix(vec3(0.86, 0.91, 0.97), vec3(0.98, 0.99, 1.0), clamp(1.0 - r * 0.85, 0.0, 1.0));
-    vec3 wetCol = mix(vec3(0.72, 0.81, 0.91), vec3(0.92, 0.96, 1.0), clamp(1.0 - r * 0.75, 0.0, 1.0));
+    vec3 dryCol = mix(vec3(0.84, 0.90, 0.97), vec3(0.985, 0.992, 1.0), clamp(1.0 - r * 0.80, 0.0, 1.0));
+    vec3 wetCol = mix(vec3(0.70, 0.80, 0.91), vec3(0.92, 0.96, 1.0), clamp(1.0 - r * 0.72, 0.0, 1.0));
     vec3 litCol = mix(dryCol, wetCol, wetAmt * 0.65) * v_lightCol;
-    vec3 snowCol = mix(litCol, v_fogCol, v_fogAmt * 0.68);
+    vec3 snowCol = mix(litCol, v_fogCol, v_fogAmt * 0.65);
     fragmentColor = vec4(snowCol, alpha);
   } else {
     // 5. Rain & Supercooled Freezing Rain — silky, translucent, fine wind-slanted streaks

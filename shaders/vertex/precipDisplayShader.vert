@@ -105,11 +105,35 @@ void main()
   vec2 simUv = vec2(fract(dropPosition.x * 0.5 + 0.5), clamp(dropPosition.y * 0.5 + 0.5, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
   ivec4 wallSample = texture(wallTex, simUv);
   ivec4 wallAbove = texture(wallTex, vec2(simUv.x, min(simUv.y + texelSize.y, 1.0 - texelSize.y * 0.5)));
-  // Only hide droplets buried below the surface row so particles visually make contact with the ground (no gap!)
+  // Hide droplets buried beneath terrain or already absorbed inside the accumulated snowpack (zero gap, zero clipping through snow!)
   if (dropPosition.y < -1.0 || dropPosition.y > 1.0 || (wallSample[1] == 0 && wallAbove[1] == 0)) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = 1.0;
     return;
+  }
+
+  if (wallSample[1] != 0 && wallSample[2] >= 1 && wallSample[2] <= 4) {
+    vec2 underUv = vec2(simUv.x, max(simUv.y - float(wallSample[2]) * texelSize.y, texelSize.y * 0.5));
+    ivec4 underWall = texture(wallTex, underUv);
+    if (underWall[1] == 0 && underWall[2] == 0 && underWall[0] != 2) {
+      vec4 underWater = texture(waterTex, underUv);
+      float sCm = max((isnan(underWater.w) || isinf(underWater.w)) ? 0.0 : underWater.w, 0.0);
+      float localX = fract(simUv.x * resolution.x);
+      float localY = fract(simUv.y * resolution.y);
+      vec2 row1Uv = vec2(underUv.x, min(underUv.y + texelSize.y, 1.0 - texelSize.y * 0.5));
+      bool ls = (texture(wallTex, vec2(fract(row1Uv.x - texelSize.x), row1Uv.y))[1] == 0);
+      bool rs = (texture(wallTex, vec2(fract(row1Uv.x + texelSize.x), row1Uv.y))[1] == 0);
+      float bareSurfY = (ls && rs) ? max(1.0 - localX, localX) : (ls ? (1.0 - localX) : (rs ? localX : 0.0));
+      float approxSlush = (underWater.y > 150.0 && underWater.y < 400.0) ? smoothstep(-0.2, 1.2, underWater.y - 273.15) * 0.40 : 0.0;
+      float linCells = (sCm / 13.5) * mix(1.0, 0.64, approxSlush);
+      float snowTop = (sCm > 0.0) ? (linCells / (1.0 + linCells * 0.24)) : 0.0;
+      float yAboveBare = (float(wallSample[2] - 1) + localY) - bareSurfY;
+      if (yAboveBare < snowTop - 0.06) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        gl_PointSize = 1.0;
+        return;
+      }
+    }
   }
 
   vec4 waterSample = texture(waterTex, simUv);
@@ -175,12 +199,13 @@ void main()
     termMult = clamp(mix(0.62, 1.02, (density - 0.48) / 0.24) * pow(max(totalMass * 3.5, 0.45), 0.18) * mix(0.90, 1.12, idSeed), 0.58, 1.20);
   } else {
     float wetWeight = clamp(1.0 - iceFrac, 0.0, 1.0);
-    float snowBase = mix(0.24, 0.46, clamp((density - 0.10) / 0.38, 0.0, 1.0));
-    termMult = mix(snowBase, 0.74, wetWeight) * mix(0.76, 1.24, driftSeed);
+    float massDragScale = pow(clamp(totalMass * 2.6, 0.18, 2.4), 0.22);
+    float snowBase = mix(0.22, 0.44, clamp((density - 0.10) / 0.38, 0.0, 1.0)) * massDragScale;
+    termMult = clamp(mix(snowBase, 0.76, wetWeight) * mix(0.74, 1.26, driftSeed), 0.16, 0.92);
   }
 
   float windCoupling = isHail ? clamp(0.80 - 0.08 * totalMass, 0.44, 0.78)
-                     : (iceFrac >= 0.12 ? mix(1.0, 0.92, curPhysDens)
+                     : (iceFrac >= 0.12 ? mix(1.0, 0.90, curPhysDens)
                      : clamp(1.0 - 0.06 * totalMass, 0.82, 1.0));
 
   float effFall = max(fallSpeed, 0.00015);

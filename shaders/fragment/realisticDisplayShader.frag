@@ -90,44 +90,34 @@ vec4 surfaceTexture(int index, vec2 pos)
 }
 
 
-// Shared multi-octave organic snow drift noise (keeps flat, slope, and convex peak snow seamlessly aligned)
-float evalSnowDriftNoise(float worldX)
+// Physically authentic snowpack cross-section shading: luminous white powder crust, cool icy-blue subsurface scattering, basal compaction & wet slush
+vec3 evalSnowPackColor(float snowCm, float slushAmt, float distFromTop, float relHeight, float slopeLit, float microGrain)
 {
-  float nLo = texture(noiseTex, vec2(worldX * 0.028, 0.25)).r;
-  float nHi = texture(noiseTex, vec2(worldX * 0.110, 0.63)).r;
-  return mix(0.68, 1.32, nLo * 0.68 + nHi * 0.32);
-}
+  float compactAmt = smoothstep(10.0, 60.0, snowCm);
+  float topCrust = exp(-max(distFromTop, 0.0) * 5.2);
+  float baseAO = smoothstep(0.0, 0.14, relHeight); // subtle natural contact shadow right where snow meets soil
 
-// Unified continuous snow blanket thickness across wall skin, air SDF cushion, and mountain peaks
-float evalSnowThickness(float snowVal, float slushAmt, float slopeSteep, float worldX)
-{
-  float snowNorm = clamp(snowVal / fullWhiteSnowHeight, 0.0, 2.8);
-  if (snowNorm <= 0.003)
-    return 0.0;
-  float drift = evalSnowDriftNoise(worldX);
-  float slushCompact = mix(1.0, 0.56, clamp(slushAmt, 0.0, 1.0));
-  float slopeHold = mix(1.0, 0.34, clamp(slopeSteep, 0.0, 1.0));
-  return clamp(pow(max(snowNorm, 1e-6), 1.15) * 0.52, 0.0, 0.92) * drift * slushCompact * slopeHold;
-}
+  vec3 dryTop = vec3(0.99, 0.996, 1.0);
+  vec3 drySub = vec3(0.84, 0.90, 0.97); // crisp winter sky-blue subsurface scatter (true snow albedo ~0.88)
+  vec3 dryBase = vec3(0.68, 0.78, 0.90);
+  vec3 compactBody = vec3(0.76, 0.84, 0.93);
 
-// Physically differentiated dry fresh snow, compacted snowpack, and wet slush albedo with cool-blue shadow troughs & sunlit sparkle
-vec3 evalSnowAlbedo(float snowNorm, float slushAmt, float distNorm, float microGrain)
-{
-  float compactAmt = smoothstep(0.55, 1.85, snowNorm);
-  vec3 freshDryTop = vec3(0.97, 0.985, 1.0);
-  vec3 freshDryBase = vec3(0.46, 0.58, 0.76);
-  vec3 compactTop = vec3(0.86, 0.91, 0.96);
-  vec3 compactBase = vec3(0.40, 0.52, 0.69);
-  vec3 slushTop = vec3(0.62, 0.71, 0.82);
-  vec3 slushBase = vec3(0.32, 0.40, 0.51);
+  vec3 slushTop = vec3(0.76, 0.82, 0.89);
+  vec3 slushBase = vec3(0.46, 0.54, 0.65);
 
-  float crestCurve = smoothstep(0.0, 1.0, pow(clamp(distNorm, 1e-6, 1.0), 0.72));
-  vec3 dryCol = mix(mix(freshDryBase, freshDryTop, crestCurve), mix(compactBase, compactTop, crestCurve), compactAmt * 0.58);
-  vec3 wetCol = mix(slushBase, slushTop, crestCurve);
-  vec3 col = mix(dryCol, wetCol, clamp(slushAmt * 0.82, 0.0, 1.0));
+  vec3 dryBody = mix(dryBase, drySub, smoothstep(0.0, 0.55, relHeight));
+  dryBody = mix(dryBody, compactBody, compactAmt * 0.42);
+  vec3 dryCol = mix(dryBody, dryTop, clamp(topCrust * 0.85 + smoothstep(0.70, 1.0, relHeight) * 0.30, 0.0, 1.0));
+  vec3 wetCol = mix(slushBase, slushTop, clamp(topCrust * 0.72 + relHeight * 0.32, 0.0, 1.0));
+
+  vec3 col = mix(dryCol, wetCol, clamp(slushAmt * 0.85, 0.0, 1.0));
+  // Directional sunlight response on snowdrift slopes
+  col *= mix(0.88, 1.07, clamp(slopeLit, 0.0, 1.0));
+  col *= mix(0.90, 1.0, baseAO);
+  // Delicate crystalline micro-texture and sunlit powder sparkle on dry snow crust
   float sunSparkleGate = smoothstep(0.28, 0.82, lightIntensity);
-  float sparkle = smoothstep(0.90, 0.992, microGrain) * crestCurve * (1.0 - slushAmt) * sunSparkleGate * 0.22;
-  return col * mix(0.91, 1.06, microGrain) + vec3(sparkle);
+  float sparkle = smoothstep(0.89, 0.992, microGrain) * topCrust * (1.0 - slushAmt) * sunSparkleGate * 0.22;
+  return col * mix(0.95, 1.04, microGrain) + vec3(sparkle);
 }
 
 vec3 getWallColorEx(float depth, float surfDepth, float slopeSteep, float slopeDir, float airRainAbove, vec4 surfState, float wallVeg, float surfSnowVal)
@@ -150,25 +140,23 @@ vec3 getWallColorEx(float depth, float surfDepth, float slopeSteep, float slopeD
   float surfHail = clamp(surfState[SURF_HAIL], 0.0, 20.0);
   float surfRunoff = clamp(surfState[SURF_RUNOFF], 0.0, 1.0);
 
-  // Soft, pillowy, terrain-hugging snow cover with damp melt border into soil/grass
-  float snowNorm = clamp(surfSnowVal / fullWhiteSnowHeight, 0.0, 2.8);
+  // Authentic terrain beneath snow: keep dirt/grass/rock real; only subtle damp soil rim & hairline contact frost at the very top edge
+  float snowH = snowHeightInCells(surfSnowVal, surfSlush);
   float snowMask = 0.0;
-  if (snowNorm > 0.003 && surfDepth < 0.99) {
-    float driftNoise = evalSnowDriftNoise(fragCoord.x);
-    float slopeHold = mix(1.0, 0.66, clamp(slopeSteep, 0.0, 1.0));
-    float maxSkin = mix(0.02, 0.88, clamp(pow(max(snowNorm, 1e-6), 1.10), 0.0, 1.0)) * slopeHold * driftNoise;
-    // Subtle dark damp melt rim just beneath thin/melting snow
-    float dampRim = (1.0 - smoothstep(maxSkin * 0.45, maxSkin + 0.34, surfDepth)) * mix(0.45, 0.82, surfSlush);
-    col *= mix(1.0, 0.68, dampRim * smoothstep(0.01, 0.25, snowNorm));
-    float skinMask = 1.0 - smoothstep(maxSkin * 0.14, maxSkin + max(cellPx * 1.15, 0.18), surfDepth);
-    float coverStrength = smoothstep(0.01, 0.65, snowNorm * driftNoise * slopeHold);
-    snowMask = clamp(coverStrength * skinMask, 0.0, 1.0);
-    float microGrain = texture(noiseTex, vec2(fragCoord.x * 0.42, surfDepth * 0.85)).r;
-    float distNorm = clamp(1.0 - surfDepth / max(maxSkin, 0.18), 0.0, 1.0);
-    vec3 snowCol = evalSnowAlbedo(snowNorm, surfSlush, distNorm, microGrain);
-    col = mix(col, snowCol, snowMask);
-    if (surfSlush > 0.12 && surfDepth < 0.44) {
-      onLight += vec3(0.76, 0.85, 0.96) * snowMask * surfSlush * (1.0 - smoothstep(0.0, 0.40, surfDepth)) * (0.05 + 0.14 * lightIntensity);
+  if (surfSnowVal > 0.002 && surfDepth < 0.45) {
+    // Damp darkened soil directly beneath snowpack & melting slush
+    float dampBand = (1.0 - smoothstep(0.0, 0.38, surfDepth)) * smoothstep(0.01, 0.60, surfSnowVal) * mix(0.28, 0.62, surfSlush);
+    col *= mix(1.0, 0.64, dampBand);
+
+    // Hairline physical contact interface at top 0.10 cells so snowpack seats seamlessly into rough grass/soil (no floating seam)
+    float contactBand = 1.0 - smoothstep(0.0, max(cellPx * 0.9, 0.09), surfDepth);
+    float flakeGrain = texture(noiseTex, vec2(fragCoord.x * 1.95, surfDepth * 2.4 + 0.17)).r;
+    float thinCov = clamp(snowH / max(cellPx * 1.15, 0.022), 0.0, 1.0);
+    float crystalDust = smoothstep(clamp(1.0 - thinCov * 1.18, 0.0, 0.92), clamp(1.0 - thinCov * 0.28, 0.06, 1.0), flakeGrain);
+    snowMask = clamp(contactBand * mix(crystalDust * thinCov, 1.0, smoothstep(0.04, 0.16, snowH)), 0.0, 0.92);
+    if (snowMask > 0.01) {
+      vec3 frostCol = evalSnowPackColor(surfSnowVal, surfSlush, snowH, 0.08, 0.55, flakeGrain);
+      col = mix(col, frostCol, snowMask);
     }
   }
 
@@ -678,8 +666,8 @@ void main()
           color = vec3(0.1);
           color *= texture(noiseTex, vec2(texCoord.x * resolution.x, texCoord.y * resolution.y) * 0.2).rgb; // add noise texture
 
-          // Runway snow/slush, wet sheen, freezing-rain glaze ice, and scattered hail
-          float runwaySnow = smoothstep(0.20, fullWhiteSnowHeight, water[SNOW]) * (1.0 - smoothstep(0.0, 0.45, surfDepthR));
+          // Runway hairline contact frost (real rising snowpack renders directly above on the runway surface)
+          float runwaySnow = clamp(snowHeightInCells(water[SNOW], surfState[SURF_SLUSH]) * 4.5, 0.0, 1.0) * (1.0 - smoothstep(0.0, 0.14, surfDepthR));
           vec3 rSnowCol = mix(vec3(0.93, 0.96, 1.0), vec3(0.76, 0.82, 0.89), clamp(surfState[SURF_SLUSH], 0.0, 1.0) * 0.72);
           color = mix(color, rSnowCol, runwaySnow * 0.85);
           float glazeR = smoothstep(0.08, 1.8, surfState[SURF_GLAZE]) * (1.0 - smoothstep(0.0, 0.28, surfDepthR)) * (1.0 - runwaySnow * 0.7);
@@ -988,32 +976,7 @@ void main()
         if (wallX0Ym[TYPE] == WALLTYPE_LAND || wallX0Ym[TYPE] == WALLTYPE_URBAN || wallX0Ym[TYPE] == WALLTYPE_INDUSTRIAL || wallX0Ym[TYPE] == WALLTYPE_RUNWAY) { // land/surface below
           vec4 surfaceWater = texture(waterTex, wrapSimUv(texCoordX0Ym));          // snow on land below
           float snowC = max(surfaceWater[SNOW], 0.0);
-
-          // Sample true surface wall cells at x-1 and x+1 (follows 45° terrain steps cleanly)
-          vec2 leftWallUv = wrapSimUv(leftSlope ? texCoordXmY0 : (texCoordXmY0 - vec2(0.0, texelSize.y)));
-          if (!leftSlope && texture(wallTex, leftWallUv)[DISTANCE] != 0) {
-            leftWallUv = wrapSimUv(texCoordXmY0 - vec2(0.0, texelSize.y * 2.0));
-          }
-          vec2 rightWallUv = wrapSimUv(rightSlope ? texCoordXpY0 : (texCoordXpY0 - vec2(0.0, texelSize.y)));
-          if (!rightSlope && texture(wallTex, rightWallUv)[DISTANCE] != 0) {
-            rightWallUv = wrapSimUv(texCoordXpY0 - vec2(0.0, texelSize.y * 2.0));
-          }
-          bool leftIsWall = (texture(wallTex, leftWallUv)[DISTANCE] == 0);
-          bool rightIsWall = (texture(wallTex, rightWallUv)[DISTANCE] == 0);
-          float snowL = leftIsWall ? max(texture(waterTex, leftWallUv)[SNOW], 0.0) : snowC;
-          float snowR = rightIsWall ? max(texture(waterTex, rightWallUv)[SNOW], 0.0) : snowC;
-          float snowInterp = (localX < 0.5) ? mix(snowL, snowC, localX + 0.5) : mix(snowC, snowR, localX - 0.5);
-
-          float slushC = clamp(surfStateBelow[SURF_SLUSH], 0.0, 1.0);
-          float slushL = leftIsWall ? clamp(texture(precipPhaseTex, leftWallUv)[SURF_SLUSH], 0.0, 1.0) : slushC;
-          float slushR = rightIsWall ? clamp(texture(precipPhaseTex, rightWallUv)[SURF_SLUSH], 0.0, 1.0) : slushC;
-          float slushAmt = (localX < 0.5) ? mix(slushL, slushC, localX + 0.5) : mix(slushC, slushR, localX - 0.5);
-          surfaceSnow = snowInterp;
-
-          // Unified continuous perpendicular SDF snow blanket (matches wall skin & mountain peaks seamlessly)
-          float slopeSteepA = (leftSlope || rightSlope) ? 0.55 : 0.0;
-          float snowDepthNorm = clamp(snowInterp / fullWhiteSnowHeight, 0.0, 2.2);
-          float effSnowH = evalSnowThickness(snowInterp, slushAmt, slopeSteepA, fragCoord.x);
+          surfaceSnow = snowC;
 
           if (wallX0Ym[TYPE] == WALLTYPE_LAND || wallX0Ym[TYPE] == WALLTYPE_URBAN) {
             vec4 treeColor = surfaceTexture(FOREST, vec2(treeTexCoordX, treeTexCoordY));
@@ -1022,24 +985,12 @@ void main()
             if (texCol.a <= 0.5)
               texCol = vec4(0.0);
           }
-
-          if (effSnowH > 0.008 && dSnowSurf >= 0.0 && dSnowSurf < effSnowH + cellPx * 1.6) {
-            float feather = max(cellPx * 1.35, 0.065);
-            float snowEdge = 1.0 - smoothstep(max(effSnowH - feather, 0.0), effSnowH + feather, dSnowSurf);
-            snowEdge *= smoothstep(0.06, 0.68, snowDepthNorm);
-            float microGrain = texture(noiseTex, vec2(fragCoord.x * 0.42, dSnowSurf * 0.85)).r;
-            float distNorm = clamp(dSnowSurf / max(effSnowH, 0.02), 0.0, 1.0);
-            vec3 snowBlanketCol = evalSnowAlbedo(snowDepthNorm, slushAmt, distNorm, microGrain);
-            // Avoid double-premultiplication dark fringe where texCol.a == 0
-            texCol.rgb = (texCol.a > 0.001) ? mix(texCol.rgb, snowBlanketCol, snowEdge) : snowBlanketCol;
-            texCol.a = max(texCol.a, snowEdge);
-          }
         } else if (wallX0Ym[TYPE] == WALLTYPE_FIRE) {
           texCol = surfaceTexture(FIRE_FOREST, vec2(treeTexCoordX, treeTexCoordY));
           if (texCol.a <= 0.5)
             texCol = vec4(0.0);
         }
-        if (texCol.a > 0.08) { // smooth anti-aliased blending for trees & ground snow blanket
+        if (texCol.a > 0.08) { // smooth anti-aliased blending for trees
           float a = texCol.a;
           float newOp = 1.0 - (1.0 - opacity) * (1.0 - a);
           color = (color * opacity * (1.0 - a) + texCol.rgb * a) / max(newOp, 1e-4);
@@ -1097,48 +1048,133 @@ void main()
             shadowLight = minShadowLight; // fire should not light ground
           }
         }
-      } else if (wall[VERT_DISTANCE] == 2) {
-        // C1-continuous convex corner snow cap joining adjacent 45° slope and flat plateau (zero clipped shelves/triangles)
-        ivec4 wallXmY0 = texture(wallTex, wrapSimUv(texCoordXmY0));
-        ivec4 wallXpY0 = texture(wallTex, wrapSimUv(texCoordXpY0));
-        vec2 leftDiagUv = wrapSimUv(texCoordXmY0 - vec2(0.0, texelSize.y));
-        vec2 rightDiagUv = wrapSimUv(texCoordXpY0 - vec2(0.0, texelSize.y));
-        ivec4 wallXmYm = texture(wallTex, leftDiagUv);
-        ivec4 wallXpYm = texture(wallTex, rightDiagUv);
-        bool capLeft = (wallXmYm[DISTANCE] == 0 && wallXmYm[TYPE] != WALLTYPE_WATER && wallXmY0[DISTANCE] > 0 && wallX0Ym[DISTANCE] > 0);
-        bool capRight = (wallXpYm[DISTANCE] == 0 && wallXpYm[TYPE] != WALLTYPE_WATER && wallXpY0[DISTANCE] > 0 && wallX0Ym[DISTANCE] > 0);
-        if (capLeft || capRight) {
-          float dCorner = 10.0;
-          float snowCorner = 0.0;
-          float slushCorner = 0.0;
-          if (capRight) {
-            float dR = (localX + localY <= 1.0) ? ((localY + 1.0 - localX) * 0.7071) : length(vec2(1.0 - localX, localY));
-            if (dR < dCorner) {
-              dCorner = dR;
-              snowCorner = max(texture(waterTex, rightDiagUv)[SNOW], 0.0);
-              slushCorner = clamp(texture(precipPhaseTex, rightDiagUv)[SURF_SLUSH], 0.0, 1.0);
+      }
+
+      // Unified multi-cell physical snowpack renderer (grows seamlessly from 1st snowflake up to 3.4+ cells tall across flat ground, 45° slopes, valleys & crests)
+      if (wall[VERT_DISTANCE] >= 1 && wall[VERT_DISTANCE] <= 4) {
+        vec2 underSurfUv = wrapSimUv(vec2(texCoord.x, texCoord.y - float(wall[VERT_DISTANCE]) * texelSize.y));
+        ivec4 underWall = texture(wallTex, underSurfUv);
+        if (underWall[DISTANCE] == 0 && underWall[VERT_DISTANCE] == 0 && underWall[TYPE] != WALLTYPE_WATER && underWall[TYPE] != WALLTYPE_FIRE) {
+          float snowC = max(sanitizeFloat(texture(waterTex, underSurfUv)[SNOW], 0.0), 0.0);
+          float slushC = clamp(sanitizeFloat(texture(precipPhaseTex, underSurfUv)[SURF_SLUSH], 0.0), 0.0, 1.0);
+
+          float snowL = snowC;
+          float slushL = slushC;
+          float dyL = 0.0;
+          bool hasL = false;
+          for (int dy = -1; dy <= 1; dy++) {
+            vec2 lUv = wrapSimUv(vec2(underSurfUv.x - texelSize.x, underSurfUv.y + float(dy) * texelSize.y));
+            ivec4 lW = texture(wallTex, lUv);
+            if (lW[VERT_DISTANCE] == 0 && lW[TYPE] != WALLTYPE_WATER && lW[TYPE] != WALLTYPE_FIRE) {
+              snowL = max(sanitizeFloat(texture(waterTex, lUv)[SNOW], snowC), 0.0);
+              slushL = clamp(sanitizeFloat(texture(precipPhaseTex, lUv)[SURF_SLUSH], slushC), 0.0, 1.0);
+              vec2 lUp = wrapSimUv(lUv + vec2(0.0, texelSize.y));
+              bool lRamp = (texture(wallTex, wrapSimUv(lUp - vec2(texelSize.x, 0.0)))[DISTANCE] == 0 ||
+                            texture(wallTex, wrapSimUv(lUp + vec2(texelSize.x, 0.0)))[DISTANCE] == 0);
+              dyL = float(dy) + (lRamp ? 0.5 : 0.0);
+              hasL = true;
+              break;
             }
           }
-          if (capLeft) {
-            float dL = (localY <= localX) ? ((localY + localX) * 0.7071) : length(vec2(localX, localY));
-            if (dL < dCorner) {
-              dCorner = dL;
-              snowCorner = max(texture(waterTex, leftDiagUv)[SNOW], 0.0);
-              slushCorner = clamp(texture(precipPhaseTex, leftDiagUv)[SURF_SLUSH], 0.0, 1.0);
+          float snowR = snowC;
+          float slushR = slushC;
+          float dyR = 0.0;
+          bool hasR = false;
+          for (int dy = -1; dy <= 1; dy++) {
+            vec2 rUv = wrapSimUv(vec2(underSurfUv.x + texelSize.x, underSurfUv.y + float(dy) * texelSize.y));
+            ivec4 rW = texture(wallTex, rUv);
+            if (rW[VERT_DISTANCE] == 0 && rW[TYPE] != WALLTYPE_WATER && rW[TYPE] != WALLTYPE_FIRE) {
+              snowR = max(sanitizeFloat(texture(waterTex, rUv)[SNOW], snowC), 0.0);
+              slushR = clamp(sanitizeFloat(texture(precipPhaseTex, rUv)[SURF_SLUSH], slushC), 0.0, 1.0);
+              vec2 rUp = wrapSimUv(rUv + vec2(0.0, texelSize.y));
+              bool rRamp = (texture(wallTex, wrapSimUv(rUp - vec2(texelSize.x, 0.0)))[DISTANCE] == 0 ||
+                            texture(wallTex, wrapSimUv(rUp + vec2(texelSize.x, 0.0)))[DISTANCE] == 0);
+              dyR = float(dy) + (rRamp ? 0.5 : 0.0);
+              hasR = true;
+              break;
             }
           }
-          float snowCornerNorm = clamp(snowCorner / fullWhiteSnowHeight, 0.0, 2.2);
-          float effSnowH = evalSnowThickness(snowCorner, slushCorner, 0.55, fragCoord.x);
-          if (effSnowH > 0.008 && dCorner < effSnowH + cellPx * 1.6) {
-            float feather = max(cellPx * 1.35, 0.065);
-            float snowEdge = (1.0 - smoothstep(max(effSnowH - feather, 0.0), effSnowH + feather, dCorner)) * smoothstep(0.06, 0.68, snowCornerNorm);
-            if (snowEdge > 0.02) {
-              float microGrain = texture(noiseTex, vec2(fragCoord.x * 0.42, dCorner * 0.85)).r;
-              float distNorm = clamp(dCorner / max(effSnowH, 0.02), 0.0, 1.0);
-              vec3 snowBlanketCol = evalSnowAlbedo(snowCornerNorm, slushCorner, distNorm, microGrain);
-              float newOp = 1.0 - (1.0 - opacity) * (1.0 - snowEdge);
-              color = (color * opacity * (1.0 - snowEdge) + snowBlanketCol * snowEdge) / max(newOp, 1e-4);
-              opacity = newOp;
+
+          if (snowC > 0.002 || snowL > 0.002 || snowR > 0.002) {
+            vec2 row1Uv = wrapSimUv(underSurfUv + vec2(0.0, texelSize.y));
+            bool ls = (texture(wallTex, wrapSimUv(row1Uv - vec2(texelSize.x, 0.0)))[DISTANCE] == 0);
+            bool rs = (texture(wallTex, wrapSimUv(row1Uv + vec2(texelSize.x, 0.0)))[DISTANCE] == 0);
+            float bareSurfY = 0.0;
+            float bareCenterY = (ls || rs) ? 0.5 : 0.0;
+            if (ls && !rs) {
+              bareSurfY = 1.0 - localX;
+            } else if (rs && !ls) {
+              bareSurfY = localX;
+            } else if (ls && rs) {
+              bareSurfY = max(1.0 - localX, localX);
+            }
+
+            float yRel = float(wall[VERT_DISTANCE] - 1) + localY;
+            float yAboveBare = yRel - bareSurfY;
+            if (yAboveBare >= 0.0) {
+              float hL = snowHeightInCells(snowL, slushL);
+              float hC = snowHeightInCells(snowC, slushC);
+              float hR = snowHeightInCells(snowR, slushR);
+
+              float snowInterp = (localX < 0.5) ? mix(snowL, snowC, localX + 0.5) : mix(snowC, snowR, localX - 0.5);
+              float slushInterp = (localX < 0.5) ? mix(slushL, slushC, localX + 0.5) : mix(slushC, slushR, localX - 0.5);
+              float snowH_raw = snowHeightInCells(snowInterp, slushInterp);
+
+              // Smooth world-space top surface draped over terrain (eliminates 45° step kinks while preserving exact per-flake mounds!)
+              float topC = bareCenterY + hC;
+              float topL = hasL ? (dyL + hL) : topC;
+              float topR = hasR ? (dyR + hR) : topC;
+              // Quadratic B-spline through (L, C, R): C1-continuous across every column boundary!
+              float t = localX;
+              float wL = 0.5 * (1.0 - t) * (1.0 - t);
+              float wC = 0.5 + t - t * t;
+              float wR = 0.5 * t * t;
+              float smoothTopWorld = wL * topL + wC * topC + wR * topR;
+              float smoothHAboveBare = max(smoothTopWorld - bareSurfY, 0.0);
+              // Blend seamlessly from exact bare-hugging dusting (1st flakes) to C1-smooth draped snowpack (>= 0.12 cells)
+              float snowH = mix(snowH_raw, smoothHAboveBare, smoothstep(0.03, 0.20, max(snowH_raw, smoothHAboveBare)));
+
+              float microRelief = (texture(noiseTex, vec2(fragCoord.x * 0.34, 0.37)).r - 0.5) * 0.022 * smoothstep(0.0, 0.12, snowH);
+              float effTop = max(snowH + microRelief, 0.0);
+              float aa = max(cellPx * 0.88, 0.014);
+
+              if (effTop > 0.0005 && yAboveBare <= effTop + aa * 1.45) {
+                float snowMask = 0.0;
+                if (snowH >= aa * 1.25) {
+                  // Solid physically rising snowpack cross-section (zero fade-in threshold or timer!)
+                  snowMask = 1.0 - smoothstep(max(effTop - aa, 0.0), effTop + aa, yAboveBare);
+                } else {
+                  // First individual landed snowflakes: crisp micro-crystals resting directly on the terrain surface
+                  float thinBand = 1.0 - smoothstep(0.0, max(effTop + aa, cellPx * 1.15), yAboveBare);
+                  float flakeCov = clamp(snowH / max(aa * 1.25, 0.018), 0.0, 1.0);
+                  float crystalNoise = texture(noiseTex, vec2(fragCoord.x * 2.15, yAboveBare * 3.2 + 0.23)).r;
+                  float microSpecks = smoothstep(clamp(1.0 - flakeCov * 1.24, 0.0, 0.94), clamp(1.0 - flakeCov * 0.24, 0.05, 1.0), crystalNoise);
+                  snowMask = clamp(thinBand * mix(microSpecks * (0.40 + 0.60 * flakeCov), 1.0, flakeCov * flakeCov), 0.0, 1.0);
+                }
+
+                if (snowMask > 0.01) {
+                  // Exact analytic derivative of C1-smooth snow surface for realistic drift lighting
+                  float dTopDx = (t - 1.0) * topL + (1.0 - 2.0 * t) * topC + t * topR;
+                  vec2 snowN = normalize(vec2(-dTopDx, 1.0));
+                  vec2 sunDir2D = normalize(vec2(sin(sunAngle), max(cos(sunAngle), 0.16)));
+                  float slopeLit = clamp(dot(snowN, sunDir2D) * 0.52 + 0.48, 0.0, 1.0);
+
+                  float distFromTop = max(effTop - yAboveBare, 0.0);
+                  float relH = clamp(yAboveBare / max(effTop, 0.02), 0.0, 1.0);
+                  float microGrain = texture(noiseTex, vec2(fragCoord.x * 0.52, yAboveBare * 0.85)).r;
+                  vec3 snowCol = evalSnowPackColor(snowInterp, slushInterp, distFromTop, relH, slopeLit, microGrain);
+
+                  float newOp = 1.0 - (1.0 - opacity) * (1.0 - snowMask);
+                  color = (color * opacity * (1.0 - snowMask) + snowCol * snowMask) / max(newOp, 1e-4);
+                  opacity = newOp;
+                  if (snowMask > 0.5) {
+                    shadowLight = minShadowLight;
+                  }
+                  if (slushInterp > 0.14 && distFromTop < 0.22) {
+                    onLight += vec3(0.76, 0.86, 0.98) * snowMask * slushInterp * (1.0 - smoothstep(0.0, 0.22, distFromTop)) * (0.04 + 0.14 * lightIntensity);
+                  }
+                }
+              }
             }
           }
         }

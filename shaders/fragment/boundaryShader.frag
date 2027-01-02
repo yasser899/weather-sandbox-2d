@@ -530,49 +530,54 @@ void main()
         float groundC = KtoC(water[GROUND_TEMP]);
         float surfC = KtoC(surfTempK);
 
-        // 3. Precipitation Deposition: Rain, Dry/Wet Snow, Freezing Rain Glaze, and Hail
+        // 3. Exact Per-Particle Deposition: Rain, Dry/Wet Snow, Freezing Rain Glaze, and Hail
         float rainDep = max(precipDeposition[RAIN_DEPOSITION], 0.0);
         float snowDep = max(precipDeposition[SNOW_DEPOSITION], 0.0);
         float hailDep = max(precipDeposition[HAIL_DEPOSITION], 0.0);
         float frzRainDep = max(precipDeposition[FREEZING_RAIN_DEPOSITION], 0.0);
 
-        float totalLiquidAdd = rainDep * 0.35;
-        float runoffPulse = rainDep * 0.55;
+        // Calibrated for point-localized 3x3 impact deposition (exact total mass, zero 12-cell smearing)
+        float totalLiquidAdd = rainDep * 0.14;
+        float runoffPulse = rainDep * 0.24;
 
-        // Temperature- and ground-aware snow sticking (tapers cleanly off above ~1.5 C surface temp)
+        // Physically driven per-flake snow sticking & Snow-to-Liquid Ratio (cold powder builds fluffier, wet snow denser)
         if (snowDep > 0.0) {
           float wetMixRatio = rainDep / max(rainDep + snowDep, 1e-4);
-          float tempStick = smoothstep(1.5, -0.5, max(surfC, groundC * 0.88));
-          float existingSnowBonus = smoothstep(0.5, 3.0, water[SNOW]) * smoothstep(1.3, -0.2, surfC) * 0.18;
-          float stickEff = clamp(tempStick * (1.0 - 0.45 * wetMixRatio) + existingSnowBonus, 0.0, 1.0);
+          float tempStick = smoothstep(1.6, -0.35, max(surfC, groundC * 0.85));
+          float existingSnowBonus = smoothstep(0.2, 2.5, water[SNOW]) * smoothstep(1.3, -0.2, surfC) * 0.22;
+          float stickEff = clamp(tempStick * (1.0 - 0.42 * wetMixRatio) + existingSnowBonus, 0.0, 1.0);
           if (wall[TYPE] == WALLTYPE_FIRE)
             stickEff = 0.0;
 
           float snowStick = snowDep * stickEff;
           float snowMeltedOnContact = snowDep - snowStick;
 
-          water[SNOW] = clamp(water[SNOW] + snowStick * snowMassToHeight * 0.65, 0.0, 4000.0);
-          totalLiquidAdd += snowMeltedOnContact * 0.25;
-          runoffPulse += snowMeltedOnContact * 0.35;
-          // Gentle contact cooling from falling/melting snow (avoids flash-freezing warm summer terrain)
-          water[GROUND_TEMP] = max(water[GROUND_TEMP] - snowMeltedOnContact * 0.010 - snowStick * 0.003, CtoK(-60.0));
+          // Real temperature-dependent fluffiness (cold powder ~15:1 vs wet heavy snow ~6:1)
+          float fluffSLR = mix(0.88, 2.15, smoothstep(0.4, -12.0, surfC)) * mix(1.0, 0.52, wetMixRatio);
+          float deltaSnowCm = snowStick * snowMassToHeight * 2.85 * fluffSLR;
+          water[SNOW] = clamp(water[SNOW] + deltaSnowCm, 0.0, 4000.0);
 
-          // Wet snow or partial contact melt increases surface slush wetness
+          totalLiquidAdd += snowMeltedOnContact * 0.14;
+          runoffPulse += snowMeltedOnContact * 0.20;
+          // Real latent heat contact cooling when snow falls/melts on warm terrain
+          water[GROUND_TEMP] = max(water[GROUND_TEMP] - snowMeltedOnContact * 0.020 - snowStick * 0.004, CtoK(-60.0));
+
+          // Wet snow or partial contact melt updates surface snowpack liquid fraction (slush)
           float incomingWet = clamp(wetMixRatio * 0.85 + (1.0 - stickEff) * 0.65, 0.0, 1.0);
-          if (water[SNOW] > 0.02) {
-            precipPhase[SURF_SLUSH] = clamp(mix(precipPhase[SURF_SLUSH], incomingWet, clamp(snowDep * 0.35, 0.0, 0.30)), 0.0, 1.0);
+          if (water[SNOW] > 0.005) {
+            float weightNew = clamp(deltaSnowCm / max(water[SNOW], 0.08), 0.02, 0.45);
+            precipPhase[SURF_SLUSH] = clamp(mix(precipPhase[SURF_SLUSH], incomingWet, weightNew), 0.0, 1.0);
           }
         }
 
         // Freezing rain glaze ice accumulation & gradual thaw
         if (frzRainDep > 0.0) {
           if (surfC <= 0.35 && wall[TYPE] != WALLTYPE_FIRE) {
-            precipPhase[SURF_GLAZE] = clamp(precipPhase[SURF_GLAZE] + frzRainDep * 0.35, 0.0, 10.0);
-            // Latent heat of freezing slightly warms the glaze substrate toward 0 C
-            water[GROUND_TEMP] = min(water[GROUND_TEMP] + frzRainDep * 0.006, CtoK(0.0));
+            precipPhase[SURF_GLAZE] = clamp(precipPhase[SURF_GLAZE] + frzRainDep * 0.14, 0.0, 10.0);
+            water[GROUND_TEMP] = min(water[GROUND_TEMP] + frzRainDep * 0.004, CtoK(0.0));
           } else {
-            totalLiquidAdd += frzRainDep * 0.35;
-            runoffPulse += frzRainDep * 0.55;
+            totalLiquidAdd += frzRainDep * 0.14;
+            runoffPulse += frzRainDep * 0.24;
           }
         }
         if (precipPhase[SURF_GLAZE] > 0.0 && (surfC > 0.30 || groundC > 0.60)) {
@@ -582,10 +587,10 @@ void main()
           runoffPulse += glazeMelt * 0.40;
         }
 
-        // Hail / sleet ground accumulation & gradual melting
+        // Hail / sleet per-stone ground accumulation & gradual melting
         if (hailDep > 0.0) {
-          precipPhase[SURF_HAIL] = clamp(precipPhase[SURF_HAIL] + hailDep * 0.16, 0.0, 10.0);
-          water[GROUND_TEMP] = max(water[GROUND_TEMP] - hailDep * 0.006, CtoK(-60.0));
+          precipPhase[SURF_HAIL] = clamp(precipPhase[SURF_HAIL] + hailDep * 0.075, 0.0, 10.0);
+          water[GROUND_TEMP] = max(water[GROUND_TEMP] - hailDep * 0.004, CtoK(-60.0));
         }
         if (precipPhase[SURF_HAIL] > 0.0 && (surfC > 0.15 || groundC > 0.15)) {
           float hailMelt = min(max(surfC, groundC) * 0.00045, precipPhase[SURF_HAIL]);
@@ -594,16 +599,16 @@ void main()
           runoffPulse += hailMelt * 0.50;
         }
 
-        // Slush refreezing when cold, or draining when snow disappears
-        if (water[SNOW] < 0.04) {
-          precipPhase[SURF_SLUSH] *= 0.96;
-        } else if (surfC < -0.5) {
-          precipPhase[SURF_SLUSH] = max(precipPhase[SURF_SLUSH] - (-surfC) * 0.00025, 0.0);
+        // Slush refreezing into dense crust when cold, or draining when snow disappears
+        if (water[SNOW] < 0.01) {
+          precipPhase[SURF_SLUSH] *= 0.94;
+        } else if (surfC < -0.4) {
+          precipPhase[SURF_SLUSH] = max(precipPhase[SURF_SLUSH] - (-surfC) * 0.00028, 0.0);
         } else if (rainDep > 0.0) {
-          precipPhase[SURF_SLUSH] = clamp(precipPhase[SURF_SLUSH] + rainDep * 0.20, 0.0, 1.0);
+          precipPhase[SURF_SLUSH] = clamp(precipPhase[SURF_SLUSH] + rainDep * 0.12, 0.0, 1.0);
         }
 
-        // Active rainwater / puddle / meltwater runoff film on terrain surface (persists naturally after rain, drains gradually)
+        // Active rainwater / puddle / meltwater runoff film on terrain surface
         precipPhase[SURF_RUNOFF] = clamp(precipPhase[SURF_RUNOFF] * 0.9985 + runoffPulse, 0.0, 1.0);
 
         water[SOIL_MOISTURE] = clamp(water[SOIL_MOISTURE] + totalLiquidAdd, 0.0, 1000.0);
@@ -611,69 +616,129 @@ void main()
         float evaporation = calcEvaporation(realTempAboveSurface, waterAboveSurface[TOTAL], float(wall[VEGETATION]), water[SOIL_MOISTURE]) * 0.10;
         water[SOIL_MOISTURE] = max(water[SOIL_MOISTURE] - evaporation, 0.0);
 
-        // Smooth lateral terrain coupling every 4 iterations:
-        //  - Eliminates stepped column-to-column snow/hail spikes
-        //  - Flows SURF_RUNOFF downhill into flat basins & depressions (real puddle formation!)
-        //  - Slightly sloughs loose dry snow off steep slopes onto flatter ledges below
-        if (int(iterNum) % 4 == 0) {
-          const float snowSmoothingRate = 0.085;
-          const float moistureSmoothingRate = 0.032;
-          const float phaseSmoothingRate = 0.055;
+        // 4. True Conservative Granular Snow Physics (Gravity Angle-of-Repose Sloughing + Wind Saltation Drifting)
+        // NO unconditional flat-ground blur: real flake mounds & drifts stay sharp until gravity or wind moves them!
+        if (int(iterNum) % 2 == 0) {
+          float myY = fragCoord.y;
+          // Account for 45-degree visual slope cell center (+0.5 when air cell directly above borders a left or right wall)
+          bool myLeftRamp = (texture(wallTex, wrapSimUv(uvU - vec2(texelSize.x, 0.0)))[DISTANCE] == 0);
+          bool myRightRamp = (texture(wallTex, wrapSimUv(uvU + vec2(texelSize.x, 0.0)))[DISTANCE] == 0);
+          float myEffY = myY + ((myLeftRamp || myRightRamp) ? 0.5 : 0.0);
+          float mySnow = clamp(water[SNOW], 0.0, 4000.0);
+          float mySlush = clamp(precipPhase[SURF_SLUSH], 0.0, 1.0);
+          float myElev = myEffY + snowHeightInCells(mySnow, mySlush);
+          float myVegF = clamp(float(wall[VEGETATION]) / 127.0, 0.0, 1.0);
+          float myBasalHold = mix(1.2, 4.4, myVegF) * mix(1.0, 1.75, mySlush);
+          float myWindX = clamp(baseAboveSurface[VX], -MAX_VEL, MAX_VEL);
+          float myDry = 1.0 - mySlush * 0.85;
+          float myShelter = 1.0 - myVegF * 0.72;
+
+          float snowFlux = 0.0;
+          float inflowSlushWeighted = 0.0;
+          float totalInflow = 0.0;
 
           float numNeighbors = 0.0;
-          float totalNeighborSnow = 0.0;
           float totalNeighborSoilMoisture = 0.0;
           float totalNeighborGroundT = 0.0;
           vec4 totalNeighborPhase = vec4(0.0);
-          float myY = fragCoord.y;
           float runoffDelta = 0.0;
-          float snowSloughDelta = 0.0;
-          float drySnowFactor = 1.0 - clamp(precipPhase[SURF_SLUSH], 0.0, 1.0) * 0.65;
 
           for (int side = 0; side < 2; side++) {
             float nx = (side == 0) ? uvL.x : uvR.x;
+            float sideSign = (side == 0) ? 1.0 : -1.0; // +1 means positive wind blows FROM this neighbor INTO me
             for (int dy = -1; dy <= 1; dy++) {
               vec2 nUv = vec2(fract(nx), clamp(uvC.y + float(dy) * texelSize.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
               ivec4 nWall = texture(wallTex, nUv);
               if (nWall[VERT_DISTANCE] == 0 && nWall[TYPE] != WALLTYPE_WATER) {
                 vec4 nWater = sanitizeVec4(texture(waterTex, nUv), water);
                 vec4 nPhase = sanitizeVec4(texture(precipPhaseTex, nUv), precipPhase);
-                totalNeighborSnow += clamp(nWater[SNOW], 0.0, 4000.0);
+                float nSnow = clamp(nWater[SNOW], 0.0, 4000.0);
+                float nSlush = clamp(nPhase[SURF_SLUSH], 0.0, 1.0);
+                float nY = myY + float(dy);
+                vec2 nUpUv = vec2(nUv.x, min(nUv.y + texelSize.y, 1.0 - texelSize.y * 0.5));
+                bool nLeftRamp = (texture(wallTex, wrapSimUv(nUpUv - vec2(texelSize.x, 0.0)))[DISTANCE] == 0);
+                bool nRightRamp = (texture(wallTex, wrapSimUv(nUpUv + vec2(texelSize.x, 0.0)))[DISTANCE] == 0);
+                float nEffY = nY + ((nLeftRamp || nRightRamp) ? 0.5 : 0.0);
+                float nElev = nEffY + snowHeightInCells(nSnow, nSlush);
+                float nVegF = clamp(float(nWall[VEGETATION]) / 127.0, 0.0, 1.0);
+                float nBasalHold = mix(1.2, 4.4, nVegF) * mix(1.0, 1.75, nSlush);
+
+                // (A) Strictly symmetric, mass-conserving gravity angle-of-repose sloughing / avalanching
+                // Dry powder angle of repose ~34 deg (0.67 cells), sticky wet snow ~48 deg (1.12 cells)
+                if (nElev > myElev) {
+                  float reposeCells = mix(0.67, 1.12, nSlush);
+                  float excessCells = (nElev - myElev) - reposeCells;
+                  float mobileN = max(nSnow - nBasalHold, 0.0);
+                  if (excessCells > 0.0 && mobileN > 0.0) {
+                    float gravIn = min(excessCells * 13.5 * 0.14 * mix(1.0, 0.55, nSlush), mobileN * 0.22);
+                    snowFlux += gravIn;
+                    inflowSlushWeighted += gravIn * nSlush;
+                    totalInflow += gravIn;
+                  }
+                } else if (myElev > nElev) {
+                  float reposeCells = mix(0.67, 1.12, mySlush);
+                  float excessCells = (myElev - nElev) - reposeCells;
+                  float mobileMy = max(mySnow - myBasalHold, 0.0);
+                  if (excessCells > 0.0 && mobileMy > 0.0) {
+                    float gravOut = min(excessCells * 13.5 * 0.14 * mix(1.0, 0.55, mySlush), mobileMy * 0.22);
+                    snowFlux -= gravOut;
+                  }
+                }
+
+                // (B) Strictly symmetric, mass-conserving wind-driven snow saltation & snowdrift formation
+                vec2 nAirUv = vec2(nUv.x, min(nUv.y + texelSize.y, 1.0 - texelSize.y * 0.5));
+                float nWindX = clamp(sanitizeFloat(texture(baseTex, nAirUv)[VX], myWindX), -MAX_VEL, MAX_VEL);
+                float ifaceWind = 0.5 * (myWindX + nWindX) * sideSign; // >0 blows from neighbor -> me, <0 blows me -> neighbor
+                const float saltThresh = 0.030;
+                if (ifaceWind > saltThresh && nSnow > 0.0) {
+                  float nDry = 1.0 - nSlush * 0.85;
+                  float nShelter = 1.0 - nVegF * 0.72;
+                  float mobileWindN = max(nSnow - nBasalHold * 0.25, 0.0);
+                  float windIn = min((ifaceWind - saltThresh) * 0.42 * nDry * nShelter * mobileWindN, mobileWindN * 0.10);
+                  snowFlux += windIn;
+                  inflowSlushWeighted += windIn * nSlush;
+                  totalInflow += windIn;
+                } else if (ifaceWind < -saltThresh && mySnow > 0.0) {
+                  float mobileWindMy = max(mySnow - myBasalHold * 0.25, 0.0);
+                  float windOut = min(((-ifaceWind) - saltThresh) * 0.42 * myDry * myShelter * mobileWindMy, mobileWindMy * 0.10);
+                  snowFlux -= windOut;
+                }
+
                 totalNeighborSoilMoisture += clamp(nWater[SOIL_MOISTURE], 0.0, 1000.0);
                 totalNeighborGroundT += ((nWater[GROUND_TEMP] > 150.0 && nWater[GROUND_TEMP] < 400.0) ? nWater[GROUND_TEMP] : water[GROUND_TEMP]);
                 totalNeighborPhase += nPhase;
                 numNeighbors += 1.0;
 
-                // True elevation-driven downhill runoff transfer (higher neighbor -> lower basin!)
-                float nY = myY + float(dy);
+                // True elevation-driven downhill water runoff transfer (higher neighbor -> lower basin)
                 float headDiff = (nY + nPhase[SURF_RUNOFF] * 0.35) - (myY + precipPhase[SURF_RUNOFF] * 0.35);
                 if (headDiff > 0.04) {
                   runoffDelta += min(nPhase[SURF_RUNOFF], headDiff * 0.045);
                 } else if (headDiff < -0.04) {
                   runoffDelta -= min(precipPhase[SURF_RUNOFF], (-headDiff) * 0.045);
                 }
-
-                // Real gravity-driven angle-of-repose sloughing: loose snow slides off steep slopes into valleys & levels sharp drifts
-                if (dy > 0 && nWater[SNOW] > 0.18) {
-                  float excess = nWater[SNOW] - water[SNOW] * 0.45;
-                  snowSloughDelta += max(excess, 0.0) * 0.022 * drySnowFactor;
-                } else if (dy < 0 && water[SNOW] > 0.18) {
-                  float excess = water[SNOW] - nWater[SNOW] * 0.45;
-                  snowSloughDelta -= max(excess, 0.0) * 0.022 * drySnowFactor;
-                } else if (dy == 0) {
-                  snowSloughDelta += (nWater[SNOW] - water[SNOW]) * 0.012 * drySnowFactor;
-                }
                 break; // at most one surface cell per adjacent column
               }
             }
           }
-          if (numNeighbors > 0.0) { // prevent divide by 0
-            snowSloughDelta = clamp(snowSloughDelta, -water[SNOW] * 0.12, 0.65);
-            water[SNOW] = clamp(max(water[SNOW] + (totalNeighborSnow / numNeighbors - water[SNOW]) * snowSmoothingRate + snowSloughDelta, 0.0), 0.0, 4000.0);
+
+          // Apply conservative snow mass flux & advect incoming slush fraction
+          float nextSnow = clamp(max(mySnow + snowFlux, 0.0), 0.0, 4000.0);
+          water[SNOW] = nextSnow;
+          if (totalInflow > 0.0001 && nextSnow > 0.001) {
+            float avgInSlush = inflowSlushWeighted / totalInflow;
+            float mixW = clamp(totalInflow / nextSnow, 0.0, 0.5);
+            precipPhase[SURF_SLUSH] = clamp(mix(mySlush, avgInSlush, mixW), 0.0, 1.0);
+          }
+
+          // Gentle moisture/ground-temp/runoff lateral coupling every 4th iteration (keeps original timing)
+          if (int(iterNum) % 4 == 0 && numNeighbors > 0.0) {
+            const float moistureSmoothingRate = 0.032;
+            const float phaseSmoothingRate = 0.045;
             water[SOIL_MOISTURE] = clamp(water[SOIL_MOISTURE] + (totalNeighborSoilMoisture / numNeighbors - water[SOIL_MOISTURE]) * moistureSmoothingRate, 0.0, 1000.0);
             water[GROUND_TEMP] = clamp(water[GROUND_TEMP] + (totalNeighborGroundT / numNeighbors - water[GROUND_TEMP]) * 0.025, CtoK(-60.0), CtoK(65.0));
             vec4 smoothedPhase = mix(precipPhase, totalNeighborPhase / numNeighbors, phaseSmoothingRate);
-            // Preserve downhill runoff accumulation bias on top of gentle diffusion
+            // Keep slush physically tied to its own snowpack (already advected above) and runoff flowing downhill
+            smoothedPhase[SURF_SLUSH] = precipPhase[SURF_SLUSH];
             smoothedPhase[SURF_RUNOFF] = clamp(precipPhase[SURF_RUNOFF] * 0.96 + (totalNeighborPhase[SURF_RUNOFF] / numNeighbors) * 0.04 + runoffDelta * 0.45, 0.0, 1.0);
             precipPhase = smoothedPhase;
           }

@@ -231,6 +231,18 @@ int wrapIx(int ix, int w)
   return ((ix % w) + w) % w;
 }
 
+// Physical snowpack height in simulation cells strictly derived from real accumulated water[SNOW] mass (cm)
+// Linear for individual flakes (zero pop-in threshold), self-compacting under overburden weight up to ~3.4 cells
+float snowHeightInCells(float snowCm, float slushFrac)
+{
+  float s = max(sanitizeFloat(snowCm, 0.0), 0.0);
+  if (s <= 0.0)
+    return 0.0;
+  float wetCompact = mix(1.0, 0.64, clamp(sanitizeFloat(slushFrac, 0.0), 0.0, 1.0));
+  float linearCells = (s / 13.5) * wetCompact;
+  return linearCells / (1.0 + linearCells * 0.24);
+}
+
 float maxWater(float T)
 {
   float safeT = clamp(sanitizeFloat(T, 273.15), 150.0, 355.0); // prevents negative pow() NaN & FP16/FP32 overflow
