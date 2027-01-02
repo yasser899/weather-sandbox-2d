@@ -152,16 +152,16 @@ void main()
     // h tracks real dynamic water-level rise / storm surge above baseline HYDRO_SEA_BASE
     h = clamp(h, -0.22, 4.5);
 
-    // Direct rainfall + warm snowmelt entering the water body raises level very gradually
-    float rainIn = min((rainDep + frzDep + snowDep * 0.45) * 0.009, 0.0012);
+    // Direct rainfall + warm snowmelt entering the water body raises level very slowly (~10x slower than v47)
+    float rainIn = min((rainDep + frzDep + snowDep * 0.45) * 0.0010, 0.00014);
     h += rainIn;
 
     // Gentle physical evaporation & natural coastal/basin outflow equilibrium so storms raise lakes subtly then smoothly recede
     float vpd = max(maxWater(clamp(airBase[TEMPERATURE], CtoK(0.0), CtoK(40.0))) - airVapor, 0.0);
-    float evapWater = vpd * max(waterEvaporation, 0.00005) * (0.35 + abs(airWindX) * 2.4 + sunW * 0.00045) * 0.006;
+    float evapWater = vpd * max(waterEvaporation, 0.00005) * (0.35 + abs(airWindX) * 2.4 + sunW * 0.00045) * 0.0015;
     if (h > 0.0) {
       // Natural spillway / coastal drainage relaxes flood surge smoothly back toward sea/lake baseline
-      float spillway = h * 0.00045 + min(h, 0.00004);
+      float spillway = h * 0.00018 + min(h, 0.000012);
       h = max(h - spillway - evapWater, 0.0);
     } else if (h < 0.0) {
       // Gentle hydrostatic restoration when wind set-down depresses water level
@@ -200,49 +200,49 @@ void main()
     airLiquidRain = clamp(airWater[PRECIPITATION], 0.0, MAX_PRECIP_FIELD) * mix(fbRainAir, rainFracAir, smoothstep(0.0002, 0.003, pSumAir));
   }
 
-  // Realistic, slow, gradual accumulation (sweet spot: ~3x calmer than v46):
-  // Light rain only dampens soil; moderate rain slowly builds visible thin puddles; sustained heavy storms gradually deepen basins!
-  float waterIn = min(rainLiquid * 0.028 + airLiquidRain * 0.00042, 0.0028);
+  // Very slow, patient, realistic accumulation (~10x slower than v47):
+  // Depressions fill smoothly millimeter by millimeter even under fast-forward x10 or wide mountain catchments!
+  float waterIn = min(rainLiquid * 0.0032 + airLiquidRain * 0.000045, 0.00030);
 
   // Physical snowmelt contribution into streams & basins (strictly tied to real snowpack & above-zero warmth)
   if (snowCm > 0.05 && (surfC > 0.20 || groundC > 0.45)) {
     float meltDrive = max(surfC, 0.0) * 0.65 + max(groundC, 0.0) * 0.35 + sunW * 0.0022;
-    float snowMeltIn = min(snowCm * 0.005, meltDrive * 0.00042 * (1.0 + slush * 0.75 + rainDep * 1.1));
+    float snowMeltIn = min(snowCm * 0.0005, meltDrive * 0.000045 * (1.0 + slush * 0.65 + rainDep * 0.8));
     waterIn += snowMeltIn;
   }
 
-  // 2. Environment-specific Soil Infiltration, Saturation, Percolation & Storm Drainage
+  // 2. Environment-specific Soil Infiltration, Saturation, Percolation & Storm Drainage (scaled proportionally with waterIn)
   float soilSat = smoothstep(14.0, 82.0, soilMoist); // 0 = dry unsaturated, 1 = fully saturated
   bool isRock = (wType == WALLTYPE_LAND) && (localSlope > 0.48 || (float(bedY) > resolution.y * 0.26 && vegF < 0.16));
   bool isDesertSand = (wType == WALLTYPE_LAND) && !isRock && !isBeach && (vegF < 0.12 && soilMoist < 18.0);
 
-  float infilCap = 0.000095;       // topsoil infiltration capacity (cells/iter)
-  float deepDrainRate = 0.000085;  // proportional groundwater percolation / storm-drainage rate
+  float infilCap = 0.000012;       // topsoil infiltration capacity (cells/iter)
+  float deepDrainRate = 0.000015;  // proportional groundwater percolation / storm-drainage rate
   if (wType == WALLTYPE_RUNWAY) {
-    // Impermeable asphalt road/runway: pools in low spots, gentle camber/edge drainage
-    infilCap = 0.000018;
-    deepDrainRate = 0.00011;
+    // Impermeable asphalt road/runway: pools very gradually in low spots, gentle camber/edge drainage
+    infilCap = 0.0000025;
+    deepDrainRate = 0.000018;
   } else if (wType == WALLTYPE_URBAN || wType == WALLTYPE_INDUSTRIAL) {
-    // Urban pavement + municipal storm sewer system: handles light/moderate rain, floods streets under heavy cloudbursts, drains cleanly afterward
-    infilCap = 0.000075;
-    deepDrainRate = 0.00038;
+    // Urban pavement + municipal storm sewer system: handles light/moderate rain, floods streets slowly under sustained cloudbursts
+    infilCap = 0.000010;
+    deepDrainRate = 0.000060;
   } else if (isRock) {
     // Mountain rock: very low absorption & percolation -> steady mountain streams & alpine pools
-    infilCap = 0.000014 * (1.0 - 0.65 * soilSat);
-    deepDrainRate = 0.000025;
+    infilCap = 0.0000020 * (1.0 - 0.65 * soilSat);
+    deepDrainRate = 0.000005;
   } else if (isBeach) {
     // Coastal sandy beach: highly permeable sand drains swash & rain naturally so water never stacks up on beaches
-    infilCap = 0.00022 * (1.0 - 0.40 * soilSat);
-    deepDrainRate = 0.00045;
+    infilCap = 0.000036 * (1.0 - 0.40 * soilSat);
+    deepDrainRate = 0.00018;
   } else if (isDesertSand) {
-    // Desert sand/hardpan: absorbs light rain well, but capped infiltration triggers flash floods during heavy cloudbursts
-    infilCap = 0.00014;
-    deepDrainRate = 0.00014;
+    // Desert sand/hardpan: absorbs light rain well, slowly forms flash floods during sustained heavy cloudbursts
+    infilCap = 0.000018;
+    deepDrainRate = 0.000024;
   } else {
-    // Plains / soil / forest: absorbs well when dry, saturates gradually under heavy storms, then percolates into the water table
+    // Plains / soil / forest: absorbs light rain when dry, saturates gradually under heavy storms, then slowly percolates
     float rootBonus = mix(0.85, 1.35, vegF);
-    infilCap = 0.00012 * rootBonus * (1.0 - 0.85 * soilSat);
-    deepDrainRate = 0.000085 * rootBonus;
+    infilCap = 0.000015 * rootBonus * (1.0 - 0.85 * soilSat);
+    deepDrainRate = 0.000015 * rootBonus;
   }
 
   // Frozen ground severely limits infiltration & percolation
@@ -256,13 +256,13 @@ void main()
   float infiltrated = min(totalAvail, infilCap * (0.25 + 0.75 * smoothstep(0.0, 0.04, totalAvail)) + totalAvail * deepDrainRate);
   h = max(totalAvail - infiltrated, 0.0);
 
-  // 3. Gradual Physical Evaporation (water persists after rain stops, drying realistically over time)
+  // 3. Gradual Physical Evaporation (water persists calmly after rain stops, drying slowly over time)
   if (h > 0.0) {
     float vpd = max(maxWater(airRealT) - airVapor, 0.0);
     float evapScale = max(landEvaporation, 0.00004);
-    float evapLoss = vpd * evapScale * (0.28 + abs(airWindX) * 2.6 + sunW * 0.0006) * 0.0065;
-    // Gentle drying for paper-thin residual damp film (<0.004) so dry land eventually clears cleanly
-    float thinEvap = (h < 0.004 && rainDep <= 0.0) ? 0.000008 : 0.0;
+    float evapLoss = vpd * evapScale * (0.28 + abs(airWindX) * 2.6 + sunW * 0.0006) * 0.0014;
+    // Gentle drying for paper-thin residual damp film (<0.003) so dry land eventually clears cleanly
+    float thinEvap = (h < 0.003 && rainDep <= 0.0) ? 0.0000018 : 0.0;
     h = max(h - evapLoss - thinEvap, 0.0);
   }
 
