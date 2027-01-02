@@ -2254,7 +2254,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   await setLoadingBar();
 
   // Start fetching shader bundle + texture images immediately in background while UI initializes
-  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg41', {cache : 'no-store'})
+  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg42', {cache : 'no-store'})
     .then((r) => r.ok ? r.json() : null)
     .catch(() => null);
   const _preloadedImagesPromise = Promise.all([
@@ -6073,7 +6073,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       } else if (guiControls.tool == 'TOOL_STATION') {
         if (ctrlPressed || touchInvertActive || penBarrelInverted) {
           eraseNearestWeatherStation(e.clientX, e.clientY);
-        } else {
+        } else if (!eraseNearestWeatherStation(e.clientX, e.clientY)) {
           let simXpos = getWrappedSimXCell();
           let simYpos = findSimYposAboveSurfaceAtMouseX();
 
@@ -6155,7 +6155,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
         syncSimMouseImmediate();
         if (ctrlPressed || touchInvertActive || penBarrelInverted) {
           eraseNearestWeatherStation(event.touches[0].clientX, event.touches[0].clientY);
-        } else {
+        } else if (!eraseNearestWeatherStation(event.touches[0].clientX, event.touches[0].clientY)) {
           let simXpos = getWrappedSimXCell();
           let simYpos = findSimYposAboveSurfaceAtMouseX();
           if (simXpos >= 0 && simXpos < sim_res_x && simYpos !== undefined) {
