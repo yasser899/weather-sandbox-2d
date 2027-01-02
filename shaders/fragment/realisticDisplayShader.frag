@@ -253,24 +253,18 @@ vec3 getWallColorEx(float depth, float surfDepth, float slopeSteep, float slopeD
         }
       }
 
-      // Animated downhill water runoff streams/sheets cascading along actively wet slopes
+      // Subtle natural wet sheen hugging the curved slope contour (zero vertical streaks cutting into soil)
       float slopeAbs = abs(slopeDir);
-      if (slopeAbs > 0.10 && surfRunoff > 0.02 && surfDepth < 0.58) {
+      if (slopeAbs > 0.10 && surfRunoff > 0.025 && surfDepth < 0.26) {
         float tFlow = mod(iterNum, 4096.0);
         float downhill = fragCoord.x * sign(slopeDir);
-        float flowNoise = texture(noiseTex, vec2(fragCoord.x * 0.085, 0.61)).r;
-        float speedScale = mix(0.24, 0.48, smoothstep(0.10, 0.70, slopeAbs));
-        float w1 = sin(downhill * 9.0 - tFlow * speedScale + flowNoise * 6.28318);
-        float w2 = sin(downhill * 19.0 - tFlow * (speedScale * 1.62) + 1.9);
-        float w3 = sin(downhill * 31.0 - tFlow * (speedScale * 2.1) + flowNoise * 12.0);
-        float streamBody = smoothstep(0.12, 0.82, w1 * 0.55 + w2 * 0.30 + w3 * 0.15);
-        float foamCrest = smoothstep(0.72, 0.96, w1 * 0.50 + w2 * 0.50) * smoothstep(0.22, 0.72, slopeAbs);
-        float skinBand = 1.0 - smoothstep(0.0, 0.54, surfDepth);
-        float runoffAmt = smoothstep(0.02, 0.19, surfRunoff) * smoothstep(0.10, 0.58, slopeAbs);
-        float runoff = streamBody * skinBand * runoffAmt;
-        vec3 streamCol = mix(vec3(0.26, 0.48, 0.72), vec3(0.86, 0.95, 1.0), foamCrest * 0.72);
-        col = mix(col, streamCol, runoff * 0.74);
-        onLight += vec3(0.80, 0.92, 1.0) * (runoff * (0.16 + 0.30 * lightIntensity) + foamCrest * skinBand * runoffAmt * 0.28);
+        float flowNoise = texture(noiseTex, vec2(fragCoord.x * 0.14, surfDepth * 0.45 + 0.61)).r;
+        float speedScale = mix(0.18, 0.36, smoothstep(0.10, 0.70, slopeAbs));
+        float wave = 0.5 + 0.5 * sin(downhill * 4.5 - surfDepth * 10.0 - tFlow * speedScale + flowNoise * 6.28318);
+        float filmMask = (1.0 - smoothstep(0.0, 0.22, surfDepth)) * smoothstep(0.025, 0.22, surfRunoff) * smoothstep(0.10, 0.58, slopeAbs);
+        float sheen = filmMask * mix(0.35, 1.0, wave);
+        col = mix(col, col * 0.82 + vec3(0.12, 0.20, 0.30), sheen * 0.42);
+        onLight += vec3(0.68, 0.82, 0.96) * sheen * (0.04 + 0.12 * lightIntensity);
       }
     }
   }
@@ -764,8 +758,8 @@ void main()
         // Exact perpendicular distance below the C1-smooth terrain curve (uniform grass rim, zero sharp corners!)
         float signedDist = (smoothH - origLocalY) * terrainInvNorm;
         if (hasSmoothTerrain && signedDist < -terrainAA) {
-          // Rounded-off upper corner of a wall cell: show true sky/air above the curve!
-          vec4 airCol = getAirColor(vec2(fragCoord.x, floor(fragCoord.y) + max(smoothH, 1.0) + 0.6));
+          // Rounded-off upper corner of a wall cell: sample true sky/air cleanly above the smooth curve
+          vec4 airCol = getAirColor(vec2(fragCoord.x, floor(fragCoord.y) + max(smoothH, 1.0) + 1.05));
           color = airCol.rgb;
           opacity = airCol.a;
         } else {
@@ -819,14 +813,17 @@ void main()
             float sC0 = sanitizeFloat(texture(lightTex, litUvC)[0], 0.0);
             float sR0 = sanitizeFloat(texture(lightTex, litUvR)[0], 0.0);
             float surfLit = max((origLocalX < 0.5) ? mix(sL0, sC0, origLocalX + 0.5) : mix(sC0, sR0, origLocalX - 0.5), 0.0) / standardSunBrightness;
-            // Fade smoothly to 0 as surfDepth approaches the unsmoothed underground zone so there is no step at depth=4
-            float depthFade = pow(0.36, clamp(surfDepth, 0.0, 8.0)) * (1.0 - smoothstep(2.8, 4.5, surfDepth));
+            // Smoothly decay to zero by surfDepth = 4.2 so deep underground never shows stair-stepped blocks
+            float depthFade = pow(0.36, clamp(surfDepth, 0.0, 8.0)) * (1.0 - smoothstep(2.4, 4.2, surfDepth));
             lightIntensity = clamp(surfLit, 0.0, 4.0) * depthFade;
+          } else {
+            // Deep underground rock is strictly unlit (eliminates stair-stepped grey blocks!)
+            lightIntensity = 0.0;
           }
           if (hasSmoothTerrain && signedDist < terrainAA) {
             float terrainLight = lightIntensity;
             vec3 groundOnLight = onLight;
-            vec4 airCol = getAirColor(vec2(fragCoord.x, floor(fragCoord.y) + max(smoothH, 1.0) + 0.6));
+            vec4 airCol = getAirColor(vec2(fragCoord.x, floor(fragCoord.y) + max(smoothH, 1.0) + 1.05));
             float airLight = lightIntensity;
             float tMask = smoothstep(-terrainAA, terrainAA, signedDist);
             color = mix(airCol.rgb, groundCol, tMask);

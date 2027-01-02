@@ -552,9 +552,9 @@ void main()
           float snowStick = snowDep * stickEff;
           float snowMeltedOnContact = snowDep - snowStick;
 
-          // Real temperature-dependent fluffiness (cold powder ~15:1 vs wet heavy snow ~6:1), paced for realistic gradual buildup
+          // Real temperature-dependent fluffiness (cold powder ~15:1 vs wet heavy snow ~6:1), paced for slow realistic flake-by-flake buildup even at x10 speed
           float fluffSLR = mix(0.88, 2.15, smoothstep(0.4, -12.0, surfC)) * mix(1.0, 0.52, wetMixRatio);
-          float deltaSnowCm = snowStick * snowMassToHeight * 0.95 * fluffSLR;
+          float deltaSnowCm = snowStick * snowMassToHeight * 0.20 * fluffSLR;
           water[SNOW] = clamp(water[SNOW] + deltaSnowCm, 0.0, 4000.0);
 
           totalLiquidAdd += snowMeltedOnContact * 0.14;
@@ -589,7 +589,7 @@ void main()
 
         // Hail / sleet per-stone ground accumulation & gradual melting
         if (hailDep > 0.0) {
-          precipPhase[SURF_HAIL] = clamp(precipPhase[SURF_HAIL] + hailDep * 0.075, 0.0, 10.0);
+          precipPhase[SURF_HAIL] = clamp(precipPhase[SURF_HAIL] + hailDep * 0.030, 0.0, 10.0);
           water[GROUND_TEMP] = max(water[GROUND_TEMP] - hailDep * 0.004, CtoK(-60.0));
         }
         if (precipPhase[SURF_HAIL] > 0.0 && (surfC > 0.15 || groundC > 0.15)) {
