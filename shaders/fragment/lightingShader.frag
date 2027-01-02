@@ -175,8 +175,8 @@ void main()
       light = vec4(sunlight, net_heating, IR_down, IR_up);
       // light = vec4(1, 0, 0, 0);
     } else {                                    // is wall
-      if (wall[TYPE] == WALLTYPE_WATER)         // water
-        light = vec4(sunlight * 0.90, 0, 0, 0); // light absorbed by water
+      if (wall[TYPE] == WALLTYPE_WATER)         // crystal-clear seawater
+        light = vec4(sunlight * 0.94, 0, 0, 0); // gentle clear-water attenuation lets sunlight reach deep into the sea
       else {                                    // land
 
         const vec3 groundCol = vec3(0.60, 0.5, 0.4);
