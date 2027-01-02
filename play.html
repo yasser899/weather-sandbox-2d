@@ -14,7 +14,7 @@
     <script type="text/javascript" src="libraries/pako.min.js"></script>
     <script type="text/javascript" src="libraries/chart.js"></script>
     <script type="text/javascript" src="libraries/chartjs-adapter-date-fns.js"></script>
-    <script type="text/javascript" src="app.js?v=physupg40"></script>
+    <script type="text/javascript" src="app.js?v=physupg41"></script>
     <link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
     <style>
         :root {
@@ -1442,159 +1442,6 @@
             opacity: 0 !important;
             pointer-events: none !important;
         }
-
-        /* === WCS2D Monochromatic Scientific Ink Illustration System (v38) === */
-        .wcs-ico {
-            --wi-s: rgba(232, 240, 250, 0.92);
-            --wi-d: rgba(174, 206, 238, 0.66);
-            --wi-f: rgba(196, 224, 252, 0.11);
-            display: inline-block;
-            width: 16px;
-            height: 16px;
-            flex-shrink: 0;
-            vertical-align: -3px;
-            fill: none;
-            stroke: var(--wi-s);
-            stroke-width: 1.55;
-            stroke-linecap: round;
-            stroke-linejoin: round;
-            pointer-events: none;
-            overflow: visible;
-            transition: stroke 0.16s ease, fill 0.16s ease, opacity 0.16s ease;
-        }
-        .wcs-ico .d {
-            stroke: var(--wi-d);
-            stroke-width: 1.05;
-            fill: none;
-        }
-        .wcs-ico .f {
-            fill: var(--wi-f);
-            stroke: var(--wi-s);
-            stroke-width: 1.55;
-        }
-        .wcs-ico .fa {
-            fill: var(--wi-s);
-            stroke: none;
-        }
-        .hud-chip:hover .wcs-ico,
-        .hud-btn:hover .wcs-ico,
-        .dock-btn:hover .wcs-ico,
-        .speed-btn:hover .wcs-ico,
-        .drawer-close:hover .wcs-ico {
-            --wi-s: #f7fbff;
-            --wi-d: rgba(202, 228, 254, 0.84);
-            --wi-f: rgba(210, 234, 255, 0.17);
-        }
-        .hud-chip.active .wcs-ico,
-        .hud-btn.active .wcs-ico,
-        .dock-btn.active .wcs-ico,
-        #setupStartBtn .wcs-ico {
-            --wi-s: #ffffff;
-            --wi-d: rgba(214, 236, 255, 0.90);
-            --wi-f: rgba(255, 255, 255, 0.20);
-        }
-        .hud-chip.warn .wcs-ico,
-        .hud-btn.warn .wcs-ico {
-            --wi-s: #ffffff;
-            --wi-d: rgba(254, 215, 215, 0.86);
-            --wi-f: rgba(255, 255, 255, 0.16);
-        }
-        .dock-btn .wcs-ico {
-            width: 17px;
-            height: 17px;
-            vertical-align: middle;
-        }
-        .dock-btn:not(.icon-only) .wcs-ico,
-        .hud-chip .wcs-ico,
-        .hud-btn .wcs-ico,
-        #setupStartBtn .wcs-ico {
-            margin-right: 4px;
-        }
-        .hud-chip,
-        .hud-btn,
-        .dock-btn,
-        #setupStartBtn {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .hud-chip { gap: 2px; }
-        .hud-btn { gap: 1px; }
-        .dock-btn { gap: 2px; }
-        #mobileHudToggle {
-            align-items: center;
-            justify-content: center;
-            gap: 5px;
-        }
-        #mobileHudToggle .wcs-ico,
-        .speed-btn .wcs-ico {
-            width: 13px;
-            height: 13px;
-            vertical-align: middle;
-        }
-        .drawer-close .wcs-ico {
-            width: 14px;
-            height: 14px;
-            vertical-align: middle;
-        }
-        #setupStartBtn { gap: 4px; }
-        .wcs-key-ico {
-            width: 12px;
-            height: 12px;
-            vertical-align: -2px;
-            margin: 0 1px;
-        }
-        .wcs-lbl { line-height: 1.05; }
-        @media (max-width: 640px) {
-            .hud-chip .wcs-ico {
-                width: 15px;
-                height: 15px;
-                margin-right: 3px;
-            }
-            .dock-btn .wcs-ico {
-                width: 16px;
-                height: 16px;
-            }
-            .wcs-ico,
-            .wcs-ico .f {
-                stroke-width: 1.7;
-            }
-            .wcs-ico .d {
-                stroke-width: 1.15;
-            }
-        }
-
-        /* === WCS2D Colored-Pencil Scientific Illustration Palettes (v39) === */
-        .wcs-ico {
-            filter: drop-shadow(0 0.6px 0.6px rgba(8, 16, 28, 0.38));
-        }
-        .hud-chip.active .wcs-ico,
-        .hud-btn.active .wcs-ico,
-        .dock-btn.active .wcs-ico {
-            filter: brightness(1.12) saturate(0.94) drop-shadow(0 0.6px 1px rgba(8, 22, 46, 0.35));
-        }
-        .wcs-ico.wp-sun { --wi-s: #f4d28b; --wi-d: #e6b86a; --wi-f: rgba(244, 210, 139, 0.30); --wi-a: #f6dca0; }
-        .wcs-ico.wp-warm { --wi-s: #f2a582; --wi-d: #e07f60; --wi-f: rgba(242, 165, 130, 0.30); --wi-a: #ee8a68; }
-        .wcs-ico.wp-fire { --wi-s: #f2996e; --wi-d: #e5c17b; --wi-f: rgba(242, 153, 110, 0.34); --wi-a: #f5be73; }
-        .wcs-ico.wp-ice { --wi-s: #b7dcf6; --wi-d: #8dc2e8; --wi-f: rgba(183, 220, 246, 0.32); --wi-a: #d6ecfc; }
-        .wcs-ico.wp-water { --wi-s: #8cc5e8; --wi-d: #6aa8d1; --wi-f: rgba(140, 197, 232, 0.30); --wi-a: #a8d5f0; }
-        .wcs-ico.wp-cloud { --wi-s: #d5e3f0; --wi-d: #9ab8d4; --wi-f: rgba(205, 224, 242, 0.30); --wi-a: #e6eff8; }
-        .wcs-ico.wp-wind { --wi-s: #a8d1cf; --wi-d: #7fb3b0; --wi-f: rgba(168, 209, 207, 0.28); --wi-a: #bde0de; }
-        .wcs-ico.wp-smoke { --wi-s: #c4bfd6; --wi-d: #9a93b2; --wi-f: rgba(196, 191, 214, 0.28); --wi-a: #d5d0e4; }
-        .wcs-ico.wp-green { --wi-s: #9ec58b; --wi-d: #79a66b; --wi-f: rgba(158, 197, 139, 0.30); --wi-a: #b5d6a4; }
-        .wcs-ico.wp-earth { --wi-s: #d1ae86; --wi-d: #ab865e; --wi-f: rgba(209, 174, 134, 0.30); --wi-a: #dfc3a0; }
-        .wcs-ico.wp-stone { --wi-s: #cfc8bc; --wi-d: #a89f92; --wi-f: rgba(207, 200, 188, 0.28); --wi-a: #ded8ce; }
-        .wcs-ico.wp-brass { --wi-s: #dfc492; --wi-d: #be9f6c; --wi-f: rgba(223, 196, 146, 0.28); --wi-a: #ebd5ab; }
-        .wcs-ico.wp-rose { --wi-s: #e89e95; --wi-d: #cc7a70; --wi-f: rgba(232, 158, 149, 0.30); --wi-a: #f0b6af; }
-        .wcs-ico.wp-silver { --wi-s: #d8e2ec; --wi-d: #9eb4ca; --wi-f: rgba(216, 226, 236, 0.24); --wi-a: #e8f0f7; }
-        .wcs-ico.wp-teal { --wi-s: #96cfc0; --wi-d: #6fb09f; --wi-f: rgba(150, 207, 192, 0.30); --wi-a: #b2dfd3; }
-        .wcs-ico.wp-peri { --wi-s: #a8b8e6; --wi-d: #7f94cf; --wi-f: rgba(168, 184, 230, 0.28); --wi-a: #c2cef0; }
-        .wcs-ico.wp-precip { --wi-s: #99bfe0; --wi-d: #b8cde0; --wi-f: rgba(153, 191, 224, 0.30); --wi-a: #c2dbf0; }
-        .wcs-ico .fa { fill: var(--wi-a, var(--wi-s)); stroke: none; }
-        .wcs-ico .ph { stroke: var(--wi-d); stroke-width: 0.72; opacity: 0.55; }
-        .hud-chip.active .wcs-ico .f,
-        .hud-btn.active .wcs-ico .f,
-        .dock-btn.active .wcs-ico .f { fill-opacity: 0.36; }
     </style>
 </head>
 
@@ -1608,368 +1455,6 @@
                 <feGaussianBlur in="refracted" stdDeviation="1.0" result="frosted" />
                 <feColorMatrix in="frosted" type="saturate" values="1.25" />
             </filter>
-        </defs>
-    </svg>
-
-    <!-- WCS2D Refined Scientific Ink-Style Weather Illustrations (v38) -->
-    <svg id="wcsIconSprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"
-         style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;">
-        <defs>
-            <!-- === Transport, Dock & System Controls === -->
-            <symbol id="wi-play" viewBox="0 0 24 24">
-                <path class="f" d="M7.4 5.2C10.9 7.2 14.8 9.5 18.6 12C14.8 14.5 10.9 16.8 7.4 18.8C7.2 14.3 7.2 9.7 7.4 5.2Z"/>
-                <path class="d" d="M9.9 8.7L15.1 12L9.9 15.3"/>
-            </symbol>
-            <symbol id="wi-pause" viewBox="0 0 24 24">
-                <path class="f" d="M6.8 5.6C8.1 5.4 9.3 5.4 10.4 5.6C10.6 9.8 10.6 14.2 10.4 18.4C9.3 18.6 8.1 18.6 6.8 18.4C6.6 14.2 6.6 9.8 6.8 5.6Z"/>
-                <path class="f" d="M13.6 5.6C14.9 5.4 16.1 5.4 17.2 5.6C17.4 9.8 17.4 14.2 17.2 18.4C16.1 18.6 14.9 18.6 13.6 18.4C13.4 14.2 13.4 9.8 13.6 5.6Z"/>
-            </symbol>
-            <symbol id="wi-minus" viewBox="0 0 24 24">
-                <path d="M5.2 12C9.6 11.8 14.4 11.8 18.8 12" stroke-width="1.85"/>
-            </symbol>
-            <symbol id="wi-plus" viewBox="0 0 24 24">
-                <path d="M5.2 12C9.6 11.8 14.4 11.8 18.8 12M12 5.2C11.8 9.6 11.8 14.4 12 18.8" stroke-width="1.85"/>
-            </symbol>
-            <symbol id="wi-close" viewBox="0 0 24 24">
-                <path d="M6.6 6.6C10.2 10.1 13.8 13.7 17.4 17.4M17.4 6.6C13.8 10.1 10.2 13.7 6.6 17.4" stroke-width="1.7"/>
-            </symbol>
-            <symbol id="wi-restart" viewBox="0 0 24 24">
-                <path d="M5.2 11.5C5.5 7.4 8.7 4.6 12.6 4.8C16.6 5 19.4 8.2 19.2 12.2C19 16.2 15.8 19.2 11.8 19C9.7 18.9 7.9 17.9 6.7 16.4"/>
-                <path d="M4.6 6.6L5.1 11.8L10.2 11.2"/>
-                <path class="d" d="M12 8.2V12.1L14.8 13.7"/>
-            </symbol>
-            <symbol id="wi-home" viewBox="0 0 24 24">
-                <path d="M3.2 11.6C6.4 9 9.2 6.6 12 4.4C14.8 6.6 17.6 9 20.8 11.6"/>
-                <path class="f" d="M6 9.6V19.2H18V9.6"/>
-                <path d="M10.1 19.2V13.8C10.1 13.1 10.7 12.6 11.4 12.6H12.6C13.3 12.6 13.9 13.1 13.9 13.8V19.2"/>
-                <path class="d" d="M16.2 5.4V8.2"/>
-            </symbol>
-            <symbol id="wi-settings" viewBox="0 0 24 24">
-                <circle class="f" cx="12" cy="12" r="3.4"/>
-                <path d="M12 3.2V6.2M12 17.8V20.8M3.2 12H6.2M17.8 12H20.8"/>
-                <path d="M5.8 5.8L7.9 7.9M16.1 16.1L18.2 18.2M18.2 5.8L16.1 7.9M7.9 16.1L5.8 18.2"/>
-                <circle class="d" cx="12" cy="12" r="6.1"/>
-            </symbol>
-            <symbol id="wi-hide" viewBox="0 0 24 24">
-                <path d="M5.4 8.6C7.8 11 10 13.1 12 15.2C14 13.1 16.2 11 18.6 8.6" stroke-width="1.7"/>
-                <path class="d" d="M7.6 18.2C10.4 18 13.6 18 16.4 18.2"/>
-            </symbol>
-            <symbol id="wi-up" viewBox="0 0 24 24">
-                <path d="M5.4 15.4C7.8 13 10 10.9 12 8.8C14 10.9 16.2 13 18.6 15.4" stroke-width="1.7"/>
-                <path class="d" d="M7.6 18.4C10.4 18.2 13.6 18.2 16.4 18.4"/>
-            </symbol>
-            <symbol id="wi-arrow-l" viewBox="0 0 24 24">
-                <path d="M15.2 6L8.8 12L15.2 18" stroke-width="1.8"/>
-            </symbol>
-            <symbol id="wi-arrow-r" viewBox="0 0 24 24">
-                <path d="M8.8 6L15.2 12L8.8 18" stroke-width="1.8"/>
-            </symbol>
-            <symbol id="wi-arrow-u" viewBox="0 0 24 24">
-                <path d="M6 15.2L12 8.8L18 15.2" stroke-width="1.8"/>
-            </symbol>
-            <symbol id="wi-arrow-d" viewBox="0 0 24 24">
-                <path d="M6 8.8L12 15.2L18 8.8" stroke-width="1.8"/>
-            </symbol>
-            <symbol id="wi-invert" viewBox="0 0 24 24">
-                <path d="M4.2 10.2H10.4M7.3 7.1V13.3"/>
-                <path d="M13.6 14.2H19.8"/>
-                <path class="d" d="M15.6 5.2L8.4 18.8"/>
-            </symbol>
-            <symbol id="wi-fullwidth" viewBox="0 0 24 24">
-                <path class="d" d="M3.2 5.2C3.1 9.6 3.1 14.4 3.2 18.8M20.8 5.2C20.9 9.6 20.9 14.4 20.8 18.8"/>
-                <path d="M6.2 12C10 11.9 14 11.9 17.8 12"/>
-                <path d="M9.1 9.1L6.2 12L9.1 14.9M14.9 9.1L17.8 12L14.9 14.9"/>
-            </symbol>
-            <symbol id="wi-view" viewBox="0 0 24 24">
-                <path class="f" d="M2.6 12C5.2 7.5 8.5 5.4 12 5.4C15.5 5.4 18.8 7.5 21.4 12C18.8 16.5 15.5 18.6 12 18.6C8.5 18.6 5.2 16.5 2.6 12Z"/>
-                <circle cx="12" cy="12" r="3.4"/>
-                <circle class="fa" cx="12" cy="12" r="1.25"/>
-                <path class="d" d="M7.6 12C8.4 10.2 10 9.1 12 9.1"/>
-            </symbol>
-
-            <!-- === Atmosphere & Navigation Tools === -->
-            <symbol id="wi-pan" viewBox="0 0 24 24">
-                <path d="M12 3.6V20.4M3.6 12H20.4"/>
-                <path d="M9.4 6.2L12 3.6L14.6 6.2M9.4 17.8L12 20.4L14.6 17.8M6.2 9.4L3.6 12L6.2 14.6M17.8 9.4L20.4 12L17.8 14.6"/>
-                <circle class="d" cx="12" cy="12" r="2.2"/>
-            </symbol>
-            <symbol id="wi-heat" viewBox="0 0 24 24">
-                <path class="f" d="M9.6 13.7V5.6C9.6 4.4 10.5 3.6 11.6 3.6C12.7 3.6 13.6 4.4 13.6 5.6V13.7C14.8 14.4 15.4 15.6 15.2 17C15 18.8 13.4 20.2 11.6 20.2C9.6 20.2 8 18.6 8 16.6C8 15.4 8.6 14.3 9.6 13.7Z"/>
-                <path d="M11.6 8.2V15.5"/>
-                <circle class="fa" cx="11.6" cy="16.7" r="1.75"/>
-                <path class="d" d="M15.8 6.8H18.4M15.8 9.5H17.6M15.8 12.2H18.4"/>
-                <path class="d" d="M5.4 6.6C4.2 8 6.4 9.2 5.2 10.6C4.2 11.8 5.8 12.8 5.2 13.8"/>
-            </symbol>
-            <symbol id="wi-cool" viewBox="0 0 24 24">
-                <path d="M12 3.2V20.8M4.4 7.6L19.6 16.4M19.6 7.6L4.4 16.4"/>
-                <path class="d" d="M9.7 5.4L12 7.5L14.3 5.4M9.7 18.6L12 16.5L14.3 18.6"/>
-                <path class="d" d="M5.4 11L7.8 9.8L7.3 7.3M18.6 13L16.2 14.2L16.7 16.7"/>
-                <path class="d" d="M18.6 11L16.2 9.8L16.7 7.3M5.4 13L7.8 14.2L7.3 16.7"/>
-                <path class="f" d="M12 9.8L13.9 10.9V13.1L12 14.2L10.1 13.1V10.9Z"/>
-            </symbol>
-            <symbol id="wi-cloud" viewBox="0 0 24 24"><path class="ph" d="M7.6 15.8L9.6 13.8M10.4 16.2L13 13.6M13.6 16.2L16.2 13.6"/>
-                <path class="f" d="M5.6 17.6C4.1 17.6 3.1 16.4 3.2 14.9C3.3 13.4 4.5 12.3 5.9 12.2C6.4 9.2 8.9 7 12 7C14.7 7 17 8.7 17.8 11.1C19.6 11.4 20.9 12.9 20.8 14.7C20.7 16.4 19.3 17.6 17.6 17.6Z"/>
-                <path class="d" d="M7.8 14.8C9.2 13.4 11.4 13.3 13 14.5C14.2 13.6 15.8 13.7 16.9 14.7"/>
-                <path class="d" d="M9.6 10.6C10.9 9.4 13 9.2 14.6 10.3"/>
-            </symbol>
-            <symbol id="wi-clear-cloud" viewBox="0 0 24 24">
-                <circle class="f" cx="15.8" cy="7.4" r="2.7"/>
-                <path class="d" d="M15.8 2.8V4M20.6 7.4H19.4M19.2 4L18.3 4.9M12.4 4L13.3 4.9"/>
-                <path class="f" d="M4.4 18.2C3.3 18.2 2.6 17.2 2.7 16.1C2.8 14.9 3.7 14 4.9 13.9C5.4 11.7 7.3 10.2 9.6 10.2C11.7 10.2 13.4 11.4 14.1 13.2C15.5 13.4 16.5 14.6 16.4 16C16.3 17.3 15.2 18.2 13.9 18.2Z"/>
-                <path class="d" d="M4.2 19.8L19.8 4.2"/>
-            </symbol>
-            <symbol id="wi-vapor" viewBox="0 0 24 24"><path class="ph" d="M8.8 14.6L11.8 11.6M10.2 16.4L13.8 12.8"/>
-                <path class="f" d="M12 3.8C9.6 7.4 6.6 10.6 6.6 14.1C6.6 17.2 9 19.6 12 19.6C15 19.6 17.4 17.2 17.4 14.1C17.4 10.6 14.4 7.4 12 3.8Z"/>
-                <path class="d" d="M9.4 14.2C9.5 15.8 10.7 17.1 12.3 17.2"/>
-                <path class="d" d="M11.6 8.2C10.5 9.8 9.6 11.4 9.4 12.8"/>
-            </symbol>
-            <symbol id="wi-wind" viewBox="0 0 24 24">
-                <path d="M3.2 8.8C7.4 8.7 11.4 8.7 14.6 8.8C16.2 8.8 17.2 7.6 17.1 6.3C17 5.1 15.9 4.3 14.7 4.5C13.8 4.7 13.2 5.4 13.2 6.2"/>
-                <path d="M3.2 12.6C8.4 12.5 13.8 12.5 18.4 12.6C20 12.6 21 13.8 20.9 15.1C20.8 16.4 19.6 17.2 18.4 17C17.5 16.8 16.9 16.1 16.9 15.3"/>
-                <path class="d" d="M3.4 16.6C6.4 16.5 9.2 16.5 11.8 16.6C13.1 16.6 13.9 17.5 13.8 18.6C13.7 19.5 12.9 20.1 12 19.9"/>
-            </symbol>
-            <symbol id="wi-smoke" viewBox="0 0 24 24">
-                <path class="f" d="M8.6 19.8L9.2 16.4H14.8L15.4 19.8Z"/>
-                <path d="M11.8 16.2C10 14.5 13.8 13.2 11.2 11C8.8 9 13.8 7.6 13.4 4.6"/>
-                <path class="d" d="M14.4 14.6C16.2 13 17.1 11.2 15.8 9.4C14.7 7.9 17.2 6.8 17.6 4.8"/>
-                <path class="d" d="M9.4 13.8C7.6 12.4 7.4 10.6 8.6 9.1"/>
-            </symbol>
-            <symbol id="wi-station" viewBox="0 0 24 24">
-                <path d="M12 9.4V20.4M8.4 20.4H15.6"/>
-                <path class="d" d="M12 11.8L9.2 20.2M12 11.8L14.8 20.2M9.8 16.4H14.2"/>
-                <path d="M7.6 7.4H16.4"/>
-                <circle class="f" cx="7.4" cy="7.4" r="1.4"/>
-                <circle class="f" cx="16.6" cy="7.4" r="1.4"/>
-                <circle class="fa" cx="12" cy="7.4" r="1.35"/>
-                <path class="d" d="M12 4.2V6"/>
-            </symbol>
-            <symbol id="wi-del-probe" viewBox="0 0 24 24">
-                <path d="M9.4 10.4V20M6.6 20H12.2"/>
-                <path class="d" d="M9.4 12.6L7.3 19.8M9.4 12.6L11.5 19.8"/>
-                <circle class="f" cx="9.4" cy="8.2" r="1.9"/>
-                <path d="M14.8 6.8L20.4 12.4M20.4 6.8L14.8 12.4" stroke-width="1.6"/>
-            </symbol>
-
-            <!-- === Terrain & Surface Tools === -->
-            <symbol id="wi-land" viewBox="0 0 24 24"><path class="ph" d="M5.6 17.6L8.4 14.8M8.2 18L11.4 14.8M13.8 18L16.8 15"/>
-                <path class="f" d="M2.6 19C4.9 14.8 6.9 11 8.8 7.6C10.3 9.7 11.6 11.8 12.9 13.7C14 12.2 15 10.8 16 9.4C17.8 12.6 19.6 15.8 21.4 19Z"/>
-                <path class="d" d="M8.8 7.6C9.4 11.2 10.2 14.8 10.9 19"/>
-                <path class="d" d="M6.4 12.2C7.4 11.6 8.3 11.1 9.1 11.5C9.8 11.9 10.5 12.4 11.3 12.1"/>
-                <path class="d" d="M16 9.4C16.5 12.4 17.2 15.6 17.8 19"/>
-            </symbol>
-            <symbol id="wi-lower-land" viewBox="0 0 24 24">
-                <path class="f" d="M2.6 19C4.6 16.4 6.2 14.2 7.8 12.2C9.3 13.8 10.6 15.2 12 16.4C13.4 15.2 14.7 13.8 16.2 12.2C17.8 14.2 19.4 16.4 21.4 19Z"/>
-                <path d="M12 4.2V12.2M9.2 9.4L12 12.2L14.8 9.4"/>
-                <path class="d" d="M6.4 19H17.6"/>
-            </symbol>
-            <symbol id="wi-sea" viewBox="0 0 24 24">
-                <path d="M2.6 10.2C4.6 8.2 6.6 8.2 8.8 10.1C11 12 13.2 12 15.4 10.1C17.4 8.3 19.4 8.3 21.4 10.2"/>
-                <path d="M2.6 14.8C4.6 12.8 6.6 12.8 8.8 14.7C11 16.6 13.2 16.6 15.4 14.7C17.4 12.9 19.4 12.9 21.4 14.8"/>
-                <path class="d" d="M4.8 18.8C7.2 17.4 9.4 17.4 11.8 18.8C14.2 20.2 16.4 20.2 18.8 18.8"/>
-            </symbol>
-            <symbol id="wi-fire" viewBox="0 0 24 24"><path class="ph" d="M8.4 14.4L11.4 11.4M10 16.6L14.2 12.4"/>
-                <path class="f" d="M12.2 3.2C15.1 6.8 18.4 9.6 18.4 14.2C18.4 17.7 15.6 20.4 12 20.4C8.4 20.4 5.6 17.7 5.6 14.2C5.6 11.3 7.2 9.2 8.8 7.7C8.7 9.6 9.6 10.4 10.3 10.4C10.3 7.7 11.1 5.2 12.2 3.2Z"/>
-                <path class="d" d="M12 11.2C13.6 13.1 14.7 14.4 14.7 16.1C14.7 17.6 13.5 18.8 12 18.8C10.5 18.8 9.3 17.6 9.3 16.1C9.3 14.4 10.5 13.1 12 11.2Z"/>
-            </symbol>
-            <symbol id="wi-moist" viewBox="0 0 24 24">
-                <path d="M3.6 19.2C9.2 18.9 14.8 18.9 20.4 19.2"/>
-                <path d="M12 19.1C11.9 15.8 12 12.6 12 9.4"/>
-                <path class="f" d="M12 13.6C8.3 13.5 6.1 11 6.2 7.4C9.5 7.4 11.9 9.5 12 13.6Z"/>
-                <path class="f" d="M12 11.6C15.7 11.5 17.9 9.1 17.8 5.5C14.5 5.5 12.1 7.6 12 11.6Z"/>
-                <path class="d" d="M8.6 9.6L11.6 12.4M15.4 7.8L12.4 10.6"/>
-            </symbol>
-            <symbol id="wi-trees" viewBox="0 0 24 24"><path class="ph" d="M8.4 15L12 11.4M11.6 15L14.8 11.8"/>
-                <path class="f" d="M12 3.2C10.4 5.9 8.6 8.3 6.8 10.6H9.5C8.2 12.5 6.9 14.4 5.6 16.3H18.4C17.1 14.4 15.8 12.5 14.5 10.6H17.2C15.4 8.3 13.6 5.9 12 3.2Z"/>
-                <path d="M12 16.3V20.6M8.6 20.6C10.8 20.4 13.2 20.4 15.4 20.6"/>
-                <path class="d" d="M12 6.8V15.6"/>
-            </symbol>
-            <symbol id="wi-snow" viewBox="0 0 24 24"><path class="ph" d="M6.4 18.6L8.8 16.2M10 18.6L12.6 16M14 18.6L16.8 15.8"/>
-                <path class="f" d="M3 18.6C6.4 15.2 9.6 16.4 12.2 14.1C14.8 11.9 17.8 13.4 21 15.8V19.6H3Z"/>
-                <path d="M12 4V10.6M9.1 5.7L14.9 8.9M14.9 5.7L9.1 8.9"/>
-                <path class="d" d="M6.4 17.4C9.2 16.6 12 16.2 14.8 15.4"/>
-            </symbol>
-            <symbol id="wi-clear-snow" viewBox="0 0 24 24">
-                <circle class="f" cx="12" cy="8.8" r="3.4"/>
-                <path class="d" d="M12 3V4.3M6.1 8.8H4.8M19.2 8.8H17.9M7.7 4.6L8.6 5.5M16.3 4.6L15.4 5.5"/>
-                <path d="M3.8 18.2C7 15.4 10.1 16.5 12.8 15.1C15.4 13.7 17.8 15.1 20.2 17.4"/>
-                <path class="d" d="M6.2 20.1C10 19.7 14 19.7 17.8 20.1"/>
-            </symbol>
-            <symbol id="wi-urban" viewBox="0 0 24 24">
-                <path d="M3 20H21"/>
-                <path class="f" d="M4.6 20V11.2H9.6V20M9.6 20V5.2H15.2V20M15.2 20V9.6H19.4V20"/>
-                <path class="d" d="M11.6 8H13.2M11.6 11H13.2M11.6 14H13.2M6.7 13.8H7.8M6.7 16.6H7.8M16.8 12.4H17.8M16.8 15.4H17.8"/>
-            </symbol>
-            <symbol id="wi-runway" viewBox="0 0 24 24">
-                <path class="f" d="M6.2 20L10.3 4.8H13.7L17.8 20Z"/>
-                <path d="M12 6.8V9.2M12 11.4V14.2M12 16.6V19.2"/>
-                <path class="d" d="M8.5 18.2H10.2M13.8 18.2H15.5"/>
-            </symbol>
-            <symbol id="wi-industry" viewBox="0 0 24 24">
-                <path d="M3 20H21"/>
-                <path class="f" d="M4.4 20V11.8L9.5 14.4V11.8L14.6 14.4V6.4H18.4V20Z"/>
-                <path class="d" d="M16 4.6C17.2 3.3 18.8 4.4 20.1 3.1M7 17H9.2M11.4 17H13.6"/>
-            </symbol>
-
-            <!-- === Scientific Display Modes (17) === -->
-            <symbol id="wi-d-real" viewBox="0 0 24 24">
-                <rect class="f" x="3.2" y="4.8" width="17.6" height="14.4" rx="2.2"/>
-                <path d="M4 16.6C6 14.4 7.6 12.6 9.3 11C10.8 12.4 11.9 13.6 13.1 14.7C14.2 13.6 15.2 12.6 16.2 11.7C17.5 13.2 18.8 14.9 20 16.6"/>
-                <path class="d" d="M6.6 9.3H12.2C13.3 9.3 14.1 8.4 14 7.4C13.9 6.5 13.1 5.9 12.2 6C11.6 4.9 10.1 4.8 9.2 5.7C8.4 5.9 7.8 6.5 7.7 7.3C6.8 7.5 6.2 8.4 6.6 9.3Z"/>
-            </symbol>
-            <symbol id="wi-d-temp" viewBox="0 0 24 24">
-                <path class="f" d="M10.1 13.8V5.6C10.1 4.5 10.9 3.8 12 3.8C13.1 3.8 13.9 4.5 13.9 5.6V13.8C15 14.5 15.6 15.7 15.4 17C15.2 18.7 13.7 20 12 20C10.1 20 8.6 18.5 8.6 16.6C8.6 15.4 9.2 14.4 10.1 13.8Z"/>
-                <circle class="fa" cx="12" cy="16.6" r="1.55"/>
-                <path class="d" d="M16 7H18.4M16 10H17.6M16 13H18.4"/>
-            </symbol>
-            <symbol id="wi-d-water" viewBox="0 0 24 24">
-                <path class="f" d="M12 4C9.4 7.6 7.2 10.5 7.2 13.5C7.2 16.2 9.4 18.3 12 18.3C14.6 18.3 16.8 16.2 16.8 13.5C16.8 10.5 14.6 7.6 12 4Z"/>
-                <path class="d" d="M4.4 20.1C9.4 19.8 14.6 19.8 19.6 20.1M9.4 13.8C11.1 13.6 12.9 13.6 14.6 13.8"/>
-            </symbol>
-            <symbol id="wi-d-humd" viewBox="0 0 24 24">
-                <circle class="f" cx="7.8" cy="8.2" r="2.3"/>
-                <circle class="f" cx="16.2" cy="15.8" r="2.3"/>
-                <path d="M6.2 17.8L17.8 6.2"/>
-                <path class="d" d="M12 19.8C16.2 19.8 19.8 16.2 19.8 12"/>
-            </symbol>
-            <symbol id="wi-d-windx" viewBox="0 0 24 24">
-                <path d="M3.8 8.2C8.8 8 14 8 19.2 8.2M16.1 5.2L19.2 8.2L16.1 11.2"/>
-                <path class="d" d="M20.2 15.8C15.2 16 10 16 4.8 15.8M7.9 12.8L4.8 15.8L7.9 18.8"/>
-            </symbol>
-            <symbol id="wi-d-windy" viewBox="0 0 24 24">
-                <path d="M8.2 20.2C8 15.2 8 10 8.2 4.8M5.2 7.9L8.2 4.8L11.2 7.9"/>
-                <path class="d" d="M15.8 3.8C16 8.8 16 14 15.8 19.2M12.8 16.1L15.8 19.2L18.8 16.1"/>
-            </symbol>
-            <symbol id="wi-d-aq" viewBox="0 0 24 24">
-                <path d="M3.8 9.2C6.8 7.5 9.8 10.9 12.8 9.2C15.4 7.7 17.8 9.3 20.2 8"/>
-                <path class="d" d="M3.8 14.8C6.8 13.1 9.8 16.5 12.8 14.8C15.6 13.2 18 14.8 20.2 13.6"/>
-                <circle class="fa" cx="8.2" cy="5.8" r="1.2"/>
-                <circle class="fa" cx="15.6" cy="18.2" r="1.2"/>
-                <circle class="fa" cx="11.4" cy="12" r="1"/>
-            </symbol>
-            <symbol id="wi-d-irheat" viewBox="0 0 24 24">
-                <path d="M3.8 18.8C9.2 18.6 14.8 18.6 20.2 18.8"/>
-                <path d="M7.4 15.8C6 13.4 8.8 11.2 7.4 8.6C6.1 6.4 7.8 5.2 7.4 4.2"/>
-                <path d="M12 15.8C10.6 13.4 13.4 11.2 12 8.6C10.7 6.4 12.4 5.2 12 4.2"/>
-                <path d="M16.6 15.8C15.2 13.4 18 11.2 16.6 8.6C15.3 6.4 17 5.2 16.6 4.2"/>
-            </symbol>
-            <symbol id="wi-d-irdown" viewBox="0 0 24 24">
-                <path class="d" d="M4.6 5.2C9.6 5 14.4 5 19.4 5.2"/>
-                <path d="M8.2 7.4C6.9 9.8 9.5 11.6 8.2 14V18.2M6.1 16.2L8.2 18.4L10.3 16.2"/>
-                <path d="M15.8 7.4C14.5 9.8 17.1 11.6 15.8 14V18.2M13.7 16.2L15.8 18.4L17.9 16.2"/>
-            </symbol>
-            <symbol id="wi-d-irup" viewBox="0 0 24 24">
-                <path d="M4.6 18.8C9.6 18.6 14.4 18.6 19.4 18.8"/>
-                <path d="M8.2 16.6C6.9 14.2 9.5 12.4 8.2 10V5.8M6.1 7.8L8.2 5.6L10.3 7.8"/>
-                <path d="M15.8 16.6C14.5 14.2 17.1 12.4 15.8 10V5.8M13.7 7.8L15.8 5.6L17.9 7.8"/>
-            </symbol>
-            <symbol id="wi-d-pmass" viewBox="0 0 24 24">
-                <path class="f" d="M6.2 11.4C4.9 11.4 4 10.4 4.1 9.2C4.2 8 5.1 7.2 6.3 7.1C6.8 5.1 8.6 3.8 10.8 3.8C12.8 3.8 14.5 4.9 15.2 6.6C16.7 6.8 17.8 8 17.7 9.4C17.6 10.6 16.6 11.4 15.3 11.4Z"/>
-                <path d="M7.6 14.2L6.5 18.4M12 14.2V19M16.4 14.2L15.3 18.4"/>
-            </symbol>
-            <symbol id="wi-d-pheat" viewBox="0 0 24 24">
-                <path class="f" d="M6 11.2C4.8 11.2 4 10.2 4.1 9.1C4.2 7.9 5.1 7.1 6.2 7C6.7 5.1 8.5 3.8 10.6 3.8C12.6 3.8 14.2 4.9 14.9 6.5C16.3 6.7 17.3 7.8 17.2 9.2C17.1 10.4 16.1 11.2 14.9 11.2Z"/>
-                <path d="M8.5 14L7.4 18M12 14V18.4"/>
-                <path class="d" d="M16.6 13.6C15.5 15.2 17.7 16.6 16.6 18.4"/>
-            </symbol>
-            <symbol id="wi-d-pvapor" viewBox="0 0 24 24">
-                <path d="M8.2 13.8L7.2 17.6M15.8 13.8L14.8 17.6"/>
-                <path d="M12 18.6V10.2M9.4 12.6L12 10L14.6 12.6"/>
-                <path class="d" d="M6.6 7.8C9.2 5.6 14.8 5.6 17.4 7.8"/>
-            </symbol>
-            <symbol id="wi-d-raindep" viewBox="0 0 24 24">
-                <path d="M3.8 18.8C9.2 18.6 14.8 18.6 20.2 18.8"/>
-                <path d="M7.6 5.8L6.5 10.8M12 4.8L10.9 9.8M16.4 5.8L15.3 10.8"/>
-                <path class="d" d="M7.2 18.8V14.4M12 18.8V12.8M16.8 18.8V15.4" stroke-width="1.75"/>
-            </symbol>
-            <symbol id="wi-d-snowdep" viewBox="0 0 24 24"><path class="ph" d="M6.8 18L9.4 15.4M10.6 18L13.6 15M14.8 18L17.6 15.2"/>
-                <path class="f" d="M3.4 18.8C6.5 15.2 9.8 16.6 12.8 14.1C15.6 11.9 18.1 14 20.6 16.2V18.8Z"/>
-                <path d="M9.2 5.2V10.2M7.1 6.4L11.3 8.9M11.3 6.4L7.1 8.9"/>
-                <path class="d" d="M16 4.8V9M14.2 5.9L17.8 7.9M17.8 5.9L14.2 7.9"/>
-            </symbol>
-            <symbol id="wi-d-soilm" viewBox="0 0 24 24">
-                <path d="M3.4 11C9.2 10.8 14.8 10.8 20.6 11"/>
-                <path class="d" d="M4.6 14.4C9.4 14.2 14.6 14.2 19.4 14.4M6 17.8C10 17.6 14 17.6 18 17.8"/>
-                <path class="f" d="M12 4.4C10.4 6.5 9.5 7.8 9.5 9.1C9.5 10.4 10.6 11.4 12 11.4C13.4 11.4 14.5 10.4 14.5 9.1C14.5 7.8 13.6 6.5 12 4.4Z"/>
-            </symbol>
-            <symbol id="wi-d-curl" viewBox="0 0 24 24">
-                <path d="M12 12.4C12 11.4 12.8 10.6 13.8 10.6C15.2 10.6 16.2 11.8 16.1 13.2C15.9 15.2 14.1 16.6 12 16.5C9.2 16.4 7.2 14 7.3 11.2C7.4 7.6 10.4 4.8 14 4.9C17.4 5 20 7.8 20 11.2C20 15.6 16.4 19.4 12 19.6"/>
-                <path d="M14.2 6.2L16.4 8.3L13.7 9.4"/>
-            </symbol>
-
-            <!-- === Overlays & Camera === -->
-            <symbol id="wi-graph" viewBox="0 0 24 24">
-                <path d="M4.2 4.2V19.8H19.8"/>
-                <path d="M7.2 18.8C9.6 15.1 10.7 11.5 13.4 8.8C15.4 6.8 17.1 5.8 19 5.1"/>
-                <path class="d" d="M9.8 19.5C11.9 15.9 14.4 12.8 18 9.8"/>
-            </symbol>
-            <symbol id="wi-drops" viewBox="0 0 24 24">
-                <path class="f" d="M6.2 10.4C4.8 10.4 3.9 9.4 4 8.1C4.1 6.9 5.1 6 6.3 5.9C6.8 3.9 8.7 2.6 11 2.6C13.1 2.6 14.8 3.8 15.5 5.5C17.1 5.7 18.2 7 18.1 8.4C18 9.6 16.9 10.4 15.6 10.4Z"/>
-                <path d="M7.6 13.6L6.4 17.8M11.6 13.6L10.4 19M15.6 13.6L14.4 17.8M18.4 14L17.5 16.8"/>
-            </symbol>
-            <symbol id="wi-vectors" viewBox="0 0 24 24">
-                <path d="M4 7.4L9.8 5.3M8.1 4.5L10.2 5.2L9.2 7.2"/>
-                <path d="M13.6 6.2L19.4 8.2M17.9 6.3L19.6 8.3L17.3 9.1"/>
-                <path class="d" d="M4.4 14.6L10.2 17M8.7 14.7L10.4 17.1L7.9 17.8"/>
-                <path class="d" d="M13.8 17.2L19.2 13.2M16.9 13.2L19.4 13.1L18.6 15.4"/>
-            </symbol>
-            <symbol id="wi-clear-probes" viewBox="0 0 24 24">
-                <path d="M5.4 7.4H18.6"/>
-                <path class="f" d="M8.3 7.4L9.1 19.6H14.9L15.7 7.4"/>
-                <path d="M9.6 7.4V4.8H14.4V7.4"/>
-                <path class="d" d="M11 10.8V16.4M13 10.8V16.4"/>
-            </symbol>
-            <symbol id="wi-reset-view" viewBox="0 0 24 24">
-                <path d="M4.4 9.4V4.4H9.4M14.6 4.4H19.6V9.4M19.6 14.6V19.6H14.6M9.4 19.6H4.4V14.6"/>
-                <circle class="f" cx="12" cy="12" r="2.7"/>
-                <path class="d" d="M12 7.6V9.2M12 14.8V16.4M7.6 12H9.2M14.8 12H16.4"/>
-            </symbol>
-            <symbol id="wi-fullscreen" viewBox="0 0 24 24">
-                <path d="M4.2 9.4V4.2H9.4M14.6 4.2H19.8V9.4M19.8 14.6V19.8H14.6M9.4 19.8H4.2V14.6"/>
-                <path class="d" d="M4.2 4.2L8.8 8.8M19.8 4.2L15.2 8.8M19.8 19.8L15.2 15.2M4.2 19.8L8.8 15.2"/>
-            </symbol>
-            <symbol id="wi-glass" viewBox="0 0 24 24">
-                <rect class="f" x="4.4" y="4.4" width="15.2" height="15.2" rx="4.2"/>
-                <path class="d" d="M7.8 14.8L14.8 7.8M10.4 16.4L16.4 10.4"/>
-            </symbol>
-
-            <!-- === Aviation / Flight Mode Controls === -->
-            <symbol id="wi-plane" viewBox="0 0 24 24">
-                <path class="f" d="M12 3.2C12.7 5.4 13.1 7.6 13.6 9.8L20.4 13.8V15.6L13.6 13.6V18.2L16.1 19.8V21L12 19.8L7.9 21V19.8L10.4 18.2V13.6L3.6 15.6V13.8L10.4 9.8C10.9 7.6 11.3 5.4 12 3.2Z"/>
-                <path class="d" d="M12 5.6V18.2"/>
-            </symbol>
-            <symbol id="wi-exit-plane" viewBox="0 0 24 24">
-                <path class="f" d="M4.6 4.8H11.8V19.2H4.6Z"/>
-                <path d="M9.6 12H19.4M16.2 8.8L19.4 12L16.2 15.2"/>
-            </symbol>
-            <symbol id="wi-gear" viewBox="0 0 24 24">
-                <path d="M12 4.2V13.4M7.4 8.2H16.6"/>
-                <circle class="f" cx="8" cy="17.2" r="2.7"/>
-                <circle class="f" cx="16" cy="17.2" r="2.7"/>
-                <path class="d" d="M12 13.4L8 14.6M12 13.4L16 14.6"/>
-            </symbol>
-            <symbol id="wi-brake" viewBox="0 0 24 24">
-                <circle class="f" cx="12" cy="12" r="6.2"/>
-                <circle class="fa" cx="12" cy="12" r="1.8"/>
-                <path d="M4.2 8.2C2.9 10.6 2.9 13.4 4.2 15.8M19.8 8.2C21.1 10.6 21.1 13.4 19.8 15.8"/>
-            </symbol>
-            <symbol id="wi-ap" viewBox="0 0 24 24">
-                <path class="f" d="M12 4.2L15.4 12L12 19.8L8.6 12Z"/>
-                <path class="d" d="M4.6 12H19.4"/>
-            </symbol>
-            <symbol id="wi-turn" viewBox="0 0 24 24">
-                <path d="M5.4 16.8V10.8C5.4 7.7 7.9 5.2 11 5.2C14.1 5.2 16.6 7.7 16.6 10.8V14"/>
-                <path d="M13.6 11.2L16.6 14.2L19.6 11.2"/>
-            </symbol>
-            <symbol id="wi-cam" viewBox="0 0 24 24">
-                <rect class="f" x="3.8" y="7" width="12.2" height="10" rx="2"/>
-                <path d="M16 10.2L20.4 7.8V16.2L16 13.8Z"/>
-                <circle class="d" cx="9.9" cy="12" r="2.2"/>
-            </symbol>
-            <symbol id="wi-engine" viewBox="0 0 24 24">
-                <circle class="f" cx="12" cy="12" r="8"/>
-                <circle class="fa" cx="12" cy="12" r="2"/>
-                <path class="d" d="M12 4.4V10M12 14V19.6M4.4 12H10M14 12H19.6M6.6 6.6L10.6 10.6M13.4 13.4L17.4 17.4M17.4 6.6L13.4 10.6M10.6 13.4L6.6 17.4"/>
-            </symbol>
         </defs>
     </svg>
 
@@ -2137,7 +1622,7 @@
                     <td>No Tool, Flashlight</td>
                 </tr>
                 <tr>
-                    <td>Arrows <svg class="wcs-ico wcs-key-ico wp-silver" aria-hidden="true"><use href="#wi-arrow-l"/></svg><svg class="wcs-ico wcs-key-ico wp-silver" aria-hidden="true"><use href="#wi-arrow-u"/></svg><svg class="wcs-ico wcs-key-ico wp-silver" aria-hidden="true"><use href="#wi-arrow-d"/></svg><svg class="wcs-ico wcs-key-ico wp-silver" aria-hidden="true"><use href="#wi-arrow-r"/></svg></td>
+                    <td>Arrows ◄ ▲ ▼ ►</td>
                     <td>Move View</td>
                 </tr>
                 <tr>
@@ -2158,7 +1643,7 @@
                 </tr>
                 <tr>
                     <td>A</td>
-                    <td>Toggle Flight Simulator Mode. Vertical Mouse position controls elevator, Throttle: <svg class="wcs-ico wcs-key-ico wp-silver" aria-hidden="true"><use href="#wi-arrow-u"/></svg><svg class="wcs-ico wcs-key-ico wp-silver" aria-hidden="true"><use href="#wi-arrow-d"/></svg> </td>
+                    <td>Toggle Flight Simulator Mode. Vertical Mouse position controls elevator, Throttle: ▲ ▼ </td>
                 </tr>
                 <tr>
                     <td>F</td>
@@ -2256,27 +1741,27 @@
     <!-- Setup Mode Banner for Touch -->
     <div id="setupBanner">
         <span>Drag to change terrain</span>
-        <button id="setupStartBtn" type="button"><svg class="wcs-ico wp-green" aria-hidden="true"><use href="#wi-play"/></svg><span class="wcs-lbl">Start Simulation</span></button>
+        <button id="setupStartBtn" type="button">Start Simulation</button>
     </div>
 
     <!-- Airplane Touch Controls Overlay -->
     <div id="airplaneTouchHud">
         <div class="hud-row">
             <span style="font-size: 0.78rem; color: #cbd5e1;">Drag screen up/down for pitch</span>
-            <button id="planeExitBtn" class="hud-btn warn" type="button"><svg class="wcs-ico wp-rose" aria-hidden="true"><use href="#wi-exit-plane"/></svg><span class="wcs-lbl">Exit Plane</span></button>
+            <button id="planeExitBtn" class="hud-btn warn" type="button">Exit Plane</button>
         </div>
         <div class="hud-row">
             <div class="hud-slider-wrap">
                 <span>Thr</span>
                 <input id="planeThrottleSlider" type="range" min="0" max="100" value="0" />
             </div>
-            <button id="planeGearBtn" class="hud-btn" type="button"><svg class="wcs-ico wp-stone" aria-hidden="true"><use href="#wi-gear"/></svg><span class="wcs-lbl">Gear</span></button>
-            <button id="planeBrakeBtn" class="hud-btn" type="button"><svg class="wcs-ico wp-rose" aria-hidden="true"><use href="#wi-brake"/></svg><span class="wcs-lbl">Brakes</span></button>
-            <button id="planeDropBtn" class="hud-btn" type="button"><svg class="wcs-ico wp-water" aria-hidden="true"><use href="#wi-vapor"/></svg><span class="wcs-lbl">Water</span></button>
-            <button id="planeApBtn" class="hud-btn" type="button"><svg class="wcs-ico wp-peri" aria-hidden="true"><use href="#wi-ap"/></svg><span class="wcs-lbl">AP</span></button>
-            <button id="planeTurnBtn" class="hud-btn" type="button"><svg class="wcs-ico wp-wind" aria-hidden="true"><use href="#wi-turn"/></svg><span class="wcs-lbl">Turn</span></button>
-            <button id="planeCamBtn" class="hud-btn active" type="button"><svg class="wcs-ico wp-stone" aria-hidden="true"><use href="#wi-cam"/></svg><span class="wcs-lbl">Cam</span></button>
-            <button id="planeEngBtn" class="hud-btn active" type="button"><svg class="wcs-ico wp-brass" aria-hidden="true"><use href="#wi-engine"/></svg><span class="wcs-lbl">Eng</span></button>
+            <button id="planeGearBtn" class="hud-btn" type="button">Gear</button>
+            <button id="planeBrakeBtn" class="hud-btn" type="button">Brakes</button>
+            <button id="planeDropBtn" class="hud-btn" type="button">Water</button>
+            <button id="planeApBtn" class="hud-btn" type="button">AP</button>
+            <button id="planeTurnBtn" class="hud-btn" type="button">Turn</button>
+            <button id="planeCamBtn" class="hud-btn active" type="button">Cam</button>
+            <button id="planeEngBtn" class="hud-btn active" type="button">Eng</button>
         </div>
     </div>
 
@@ -2284,7 +1769,7 @@
     <div id="hudToolsDrawer" class="hud-drawer">
         <div class="drawer-header">
             <span class="drawer-title">Brushes &amp; Tools</span>
-            <button id="closeToolsDrawerBtn" class="drawer-close" type="button" aria-label="Close"><svg class="wcs-ico wp-rose" aria-hidden="true"><use href="#wi-close"/></svg></button>
+            <button id="closeToolsDrawerBtn" class="drawer-close" type="button">✕</button>
         </div>
         <div class="hud-row">
             <div class="hud-slider-wrap">
@@ -2297,35 +1782,35 @@
             </div>
         </div>
         <div class="hud-row">
-            <button id="hudInvertBtn" class="hud-chip" type="button" style="flex:1;"><svg class="wcs-ico wp-peri" aria-hidden="true"><use href="#wi-invert"/></svg><span class="wcs-lbl">Invert</span></button>
-            <button id="hudWholeWidthBtn" class="hud-chip" type="button" style="flex:1;"><svg class="wcs-ico wp-wind" aria-hidden="true"><use href="#wi-fullwidth"/></svg><span class="wcs-lbl">Full Width</span></button>
+            <button id="hudInvertBtn" class="hud-chip" type="button" style="flex:1;">± Invert</button>
+            <button id="hudWholeWidthBtn" class="hud-chip" type="button" style="flex:1;">↔ Full Width</button>
         </div>
         <div class="drawer-section-label">Navigation &amp; Atmosphere</div>
         <div class="hud-grid">
-            <button class="hud-chip active" data-tool="TOOL_NONE" data-icon="pan" type="button"><svg class="wcs-ico wp-silver" aria-hidden="true"><use href="#wi-pan"/></svg><span class="wcs-lbl">Pan</span></button>
-            <button class="hud-chip" data-tool="TOOL_TEMPERATURE" data-icon="heat" type="button"><svg class="wcs-ico wp-warm" aria-hidden="true"><use href="#wi-heat"/></svg><span class="wcs-lbl">Heat</span></button>
-            <button class="hud-chip" data-tool="TOOL_COOL" data-icon="cool" type="button"><svg class="wcs-ico wp-ice" aria-hidden="true"><use href="#wi-cool"/></svg><span class="wcs-lbl">Cool</span></button>
-            <button class="hud-chip" data-tool="TOOL_CLOUD" data-icon="cloud" type="button"><svg class="wcs-ico wp-cloud" aria-hidden="true"><use href="#wi-cloud"/></svg><span class="wcs-lbl">Cloud</span></button>
-            <button class="hud-chip" data-tool="TOOL_CLEAR_CLOUD" data-icon="clear-cloud" type="button"><svg class="wcs-ico wp-sun" aria-hidden="true"><use href="#wi-clear-cloud"/></svg><span class="wcs-lbl">Clear Cloud</span></button>
-            <button class="hud-chip" data-tool="TOOL_WATER" data-icon="vapor" type="button"><svg class="wcs-ico wp-water" aria-hidden="true"><use href="#wi-vapor"/></svg><span class="wcs-lbl">Vapor</span></button>
-            <button class="hud-chip" data-tool="TOOL_WIND" data-icon="wind" type="button"><svg class="wcs-ico wp-wind" aria-hidden="true"><use href="#wi-wind"/></svg><span class="wcs-lbl">Wind</span></button>
-            <button class="hud-chip" data-tool="TOOL_SMOKE" data-icon="smoke" type="button"><svg class="wcs-ico wp-smoke" aria-hidden="true"><use href="#wi-smoke"/></svg><span class="wcs-lbl">Smoke</span></button>
-            <button class="hud-chip" data-tool="TOOL_STATION" data-icon="station" type="button"><svg class="wcs-ico wp-brass" aria-hidden="true"><use href="#wi-station"/></svg><span class="wcs-lbl">Station</span></button>
-            <button class="hud-chip" data-tool="TOOL_ERASE_STATION" data-icon="del-probe" type="button"><svg class="wcs-ico wp-rose" aria-hidden="true"><use href="#wi-del-probe"/></svg><span class="wcs-lbl">Del Probe</span></button>
+            <button class="hud-chip active" data-tool="TOOL_NONE" type="button">✋ Pan</button>
+            <button class="hud-chip" data-tool="TOOL_TEMPERATURE" type="button">🌡️ Heat</button>
+            <button class="hud-chip" data-tool="TOOL_COOL" type="button">🧊 Cool</button>
+            <button class="hud-chip" data-tool="TOOL_CLOUD" type="button">☁️ Cloud</button>
+            <button class="hud-chip" data-tool="TOOL_CLEAR_CLOUD" type="button">🌤️ Clear Cloud</button>
+            <button class="hud-chip" data-tool="TOOL_WATER" type="button">💧 Vapor</button>
+            <button class="hud-chip" data-tool="TOOL_WIND" type="button">🌬️ Wind</button>
+            <button class="hud-chip" data-tool="TOOL_SMOKE" type="button">💨 Smoke</button>
+            <button class="hud-chip" data-tool="TOOL_STATION" type="button">📡 Station</button>
+            <button class="hud-chip" data-tool="TOOL_ERASE_STATION" type="button">🧹 Del Probe</button>
         </div>
         <div class="drawer-section-label">Terrain &amp; Surface</div>
         <div class="hud-grid">
-            <button class="hud-chip" data-tool="TOOL_WALL_LAND" data-icon="land" type="button"><svg class="wcs-ico wp-earth" aria-hidden="true"><use href="#wi-land"/></svg><span class="wcs-lbl">Land</span></button>
-            <button class="hud-chip" data-tool="TOOL_ERASE_LAND" data-icon="lower-land" type="button"><svg class="wcs-ico wp-earth" aria-hidden="true"><use href="#wi-lower-land"/></svg><span class="wcs-lbl">Lower Land</span></button>
-            <button class="hud-chip" data-tool="TOOL_WALL_SEA" data-icon="sea" type="button"><svg class="wcs-ico wp-water" aria-hidden="true"><use href="#wi-sea"/></svg><span class="wcs-lbl">Sea</span></button>
-            <button class="hud-chip" data-tool="TOOL_WALL_FIRE" data-icon="fire" type="button"><svg class="wcs-ico wp-fire" aria-hidden="true"><use href="#wi-fire"/></svg><span class="wcs-lbl">Fire</span></button>
-            <button class="hud-chip" data-tool="TOOL_WALL_MOIST" data-icon="moist" type="button"><svg class="wcs-ico wp-green" aria-hidden="true"><use href="#wi-moist"/></svg><span class="wcs-lbl">Moist</span></button>
-            <button class="hud-chip" data-tool="TOOL_VEGETATION" data-icon="trees" type="button"><svg class="wcs-ico wp-green" aria-hidden="true"><use href="#wi-trees"/></svg><span class="wcs-lbl">Trees</span></button>
-            <button class="hud-chip" data-tool="TOOL_WALL_SNOW" data-icon="snow" type="button"><svg class="wcs-ico wp-ice" aria-hidden="true"><use href="#wi-snow"/></svg><span class="wcs-lbl">Snow</span></button>
-            <button class="hud-chip" data-tool="TOOL_CLEAR_SNOW" data-icon="clear-snow" type="button"><svg class="wcs-ico wp-sun" aria-hidden="true"><use href="#wi-clear-snow"/></svg><span class="wcs-lbl">Clear Snow</span></button>
-            <button class="hud-chip" data-tool="TOOL_WALL_URBAN" data-icon="urban" type="button"><svg class="wcs-ico wp-stone" aria-hidden="true"><use href="#wi-urban"/></svg><span class="wcs-lbl">Urban</span></button>
-            <button class="hud-chip" data-tool="TOOL_WALL_RUNWAY" data-icon="runway" type="button"><svg class="wcs-ico wp-stone" aria-hidden="true"><use href="#wi-runway"/></svg><span class="wcs-lbl">Runway</span></button>
-            <button class="hud-chip" data-tool="TOOL_WALL_INDUSTRIAL" data-icon="industry" type="button"><svg class="wcs-ico wp-smoke" aria-hidden="true"><use href="#wi-industry"/></svg><span class="wcs-lbl">Industry</span></button>
+            <button class="hud-chip" data-tool="TOOL_WALL_LAND" type="button">⛰️ Land</button>
+            <button class="hud-chip" data-tool="TOOL_ERASE_LAND" type="button">⛏️ Lower Land</button>
+            <button class="hud-chip" data-tool="TOOL_WALL_SEA" type="button">🌊 Sea</button>
+            <button class="hud-chip" data-tool="TOOL_WALL_FIRE" type="button">🔥 Fire</button>
+            <button class="hud-chip" data-tool="TOOL_WALL_MOIST" type="button">🌱 Moist</button>
+            <button class="hud-chip" data-tool="TOOL_VEGETATION" type="button">🌲 Trees</button>
+            <button class="hud-chip" data-tool="TOOL_WALL_SNOW" type="button">❄️ Snow</button>
+            <button class="hud-chip" data-tool="TOOL_CLEAR_SNOW" type="button">☀️ Clear Snow</button>
+            <button class="hud-chip" data-tool="TOOL_WALL_URBAN" type="button">🏙️ Urban</button>
+            <button class="hud-chip" data-tool="TOOL_WALL_RUNWAY" type="button">🛫 Runway</button>
+            <button class="hud-chip" data-tool="TOOL_WALL_INDUSTRIAL" type="button">🏭 Industry</button>
         </div>
     </div>
 
@@ -2333,63 +1818,63 @@
     <div id="hudViewDrawer" class="hud-drawer">
         <div class="drawer-header">
             <span class="drawer-title">Display &amp; Overlays</span>
-            <button id="closeViewDrawerBtn" class="drawer-close" type="button" aria-label="Close"><svg class="wcs-ico wp-rose" aria-hidden="true"><use href="#wi-close"/></svg></button>
+            <button id="closeViewDrawerBtn" class="drawer-close" type="button">✕</button>
         </div>
         <div class="drawer-section-label">Display Mode</div>
         <div class="hud-grid">
-            <button class="hud-chip active" data-display="DISP_REAL" type="button"><svg class="wcs-ico wp-teal" aria-hidden="true"><use href="#wi-d-real"/></svg><span class="wcs-lbl">Realistic</span></button>
-            <button class="hud-chip" data-display="DISP_TEMPERATURE" type="button"><svg class="wcs-ico wp-warm" aria-hidden="true"><use href="#wi-d-temp"/></svg><span class="wcs-lbl">Temp</span></button>
-            <button class="hud-chip" data-display="DISP_WATER" type="button"><svg class="wcs-ico wp-water" aria-hidden="true"><use href="#wi-d-water"/></svg><span class="wcs-lbl">Water</span></button>
-            <button class="hud-chip" data-display="DISP_HUMD" type="button"><svg class="wcs-ico wp-teal" aria-hidden="true"><use href="#wi-d-humd"/></svg><span class="wcs-lbl">Humidity</span></button>
-            <button class="hud-chip" data-display="DISP_HORIVEL" type="button"><svg class="wcs-ico wp-wind" aria-hidden="true"><use href="#wi-d-windx"/></svg><span class="wcs-lbl">Wind X</span></button>
-            <button class="hud-chip" data-display="DISP_VERTVEL" type="button"><svg class="wcs-ico wp-wind" aria-hidden="true"><use href="#wi-d-windy"/></svg><span class="wcs-lbl">Wind Y</span></button>
-            <button class="hud-chip" data-display="DISP_AIRQUALITY" type="button"><svg class="wcs-ico wp-smoke" aria-hidden="true"><use href="#wi-d-aq"/></svg><span class="wcs-lbl">Air Qual</span></button>
-            <button class="hud-chip" data-display="DISP_IRHEATING" type="button"><svg class="wcs-ico wp-warm" aria-hidden="true"><use href="#wi-d-irheat"/></svg><span class="wcs-lbl">IR Heat</span></button>
-            <button class="hud-chip" data-display="DISP_IRDOWNTEMP" type="button"><svg class="wcs-ico wp-warm" aria-hidden="true"><use href="#wi-d-irdown"/></svg><span class="wcs-lbl">IR Down</span></button>
-            <button class="hud-chip" data-display="DISP_IRUPTEMP" type="button"><svg class="wcs-ico wp-fire" aria-hidden="true"><use href="#wi-d-irup"/></svg><span class="wcs-lbl">IR Up</span></button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_MASS" type="button"><svg class="wcs-ico wp-precip" aria-hidden="true"><use href="#wi-d-pmass"/></svg><span class="wcs-lbl">Precip M</span></button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_HEAT" type="button"><svg class="wcs-ico wp-warm" aria-hidden="true"><use href="#wi-d-pheat"/></svg><span class="wcs-lbl">Precip H</span></button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_VAPOR" type="button"><svg class="wcs-ico wp-teal" aria-hidden="true"><use href="#wi-d-pvapor"/></svg><span class="wcs-lbl">Precip V</span></button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_RAIN" type="button"><svg class="wcs-ico wp-water" aria-hidden="true"><use href="#wi-d-raindep"/></svg><span class="wcs-lbl">Rain Dep</span></button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_SNOW" type="button"><svg class="wcs-ico wp-ice" aria-hidden="true"><use href="#wi-d-snowdep"/></svg><span class="wcs-lbl">Snow Dep</span></button>
-            <button class="hud-chip" data-display="DISP_SOIL_MOISTURE" type="button"><svg class="wcs-ico wp-earth" aria-hidden="true"><use href="#wi-d-soilm"/></svg><span class="wcs-lbl">Soil M</span></button>
-            <button class="hud-chip" data-display="DISP_CURL" type="button"><svg class="wcs-ico wp-peri" aria-hidden="true"><use href="#wi-d-curl"/></svg><span class="wcs-lbl">Curl</span></button>
+            <button class="hud-chip active" data-display="DISP_REAL" type="button">Realistic</button>
+            <button class="hud-chip" data-display="DISP_TEMPERATURE" type="button">Temp</button>
+            <button class="hud-chip" data-display="DISP_WATER" type="button">Water</button>
+            <button class="hud-chip" data-display="DISP_HUMD" type="button">Humidity</button>
+            <button class="hud-chip" data-display="DISP_HORIVEL" type="button">Wind X</button>
+            <button class="hud-chip" data-display="DISP_VERTVEL" type="button">Wind Y</button>
+            <button class="hud-chip" data-display="DISP_AIRQUALITY" type="button">Air Qual</button>
+            <button class="hud-chip" data-display="DISP_IRHEATING" type="button">IR Heat</button>
+            <button class="hud-chip" data-display="DISP_IRDOWNTEMP" type="button">IR Down</button>
+            <button class="hud-chip" data-display="DISP_IRUPTEMP" type="button">IR Up</button>
+            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_MASS" type="button">Precip M</button>
+            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_HEAT" type="button">Precip H</button>
+            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_VAPOR" type="button">Precip V</button>
+            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_RAIN" type="button">Rain Dep</button>
+            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_SNOW" type="button">Snow Dep</button>
+            <button class="hud-chip" data-display="DISP_SOIL_MOISTURE" type="button">Soil M</button>
+            <button class="hud-chip" data-display="DISP_CURL" type="button">Curl</button>
         </div>
         <div class="drawer-section-label">Overlays &amp; Camera</div>
         <div class="hud-grid">
-            <button id="hudGraphBtn" class="hud-chip" type="button"><svg class="wcs-ico wp-teal" aria-hidden="true"><use href="#wi-graph"/></svg><span class="wcs-lbl">Graph</span></button>
-            <button id="hudDropsBtn" class="hud-chip" type="button"><svg class="wcs-ico wp-water" aria-hidden="true"><use href="#wi-drops"/></svg><span class="wcs-lbl">Drops</span></button>
-            <button id="hudVecBtn" class="hud-chip" type="button"><svg class="wcs-ico wp-wind" aria-hidden="true"><use href="#wi-vectors"/></svg><span class="wcs-lbl">Vectors</span></button>
-            <button id="hudStationsBtn" class="hud-chip active" type="button"><svg class="wcs-ico wp-brass" aria-hidden="true"><use href="#wi-station"/></svg><span class="wcs-lbl">Stations</span></button>
-            <button id="hudClearStationsBtn" class="hud-chip" type="button"><svg class="wcs-ico wp-rose" aria-hidden="true"><use href="#wi-clear-probes"/></svg><span class="wcs-lbl">Clear Probes</span></button>
-            <button id="hudResetViewBtn" class="hud-chip" type="button"><svg class="wcs-ico wp-brass" aria-hidden="true"><use href="#wi-reset-view"/></svg><span class="wcs-lbl">Reset View</span></button>
-            <button id="hudFullscreenBtn" class="hud-chip" type="button"><svg class="wcs-ico wp-silver" aria-hidden="true"><use href="#wi-fullscreen"/></svg><span class="wcs-lbl">Full</span></button>
-            <button id="hudLiquidGlassBtn" class="hud-chip active" type="button"><svg class="wcs-ico wp-ice" aria-hidden="true"><use href="#wi-glass"/></svg><span class="wcs-lbl">Glass</span></button>
+            <button id="hudGraphBtn" class="hud-chip" type="button">📊 Graph</button>
+            <button id="hudDropsBtn" class="hud-chip" type="button">🌧️ Drops</button>
+            <button id="hudVecBtn" class="hud-chip" type="button">🧭 Vectors</button>
+            <button id="hudStationsBtn" class="hud-chip active" type="button">📡 Stations</button>
+            <button id="hudClearStationsBtn" class="hud-chip" type="button">🗑️ Clear Probes</button>
+            <button id="hudResetViewBtn" class="hud-chip" type="button">🔄 Reset View</button>
+            <button id="hudFullscreenBtn" class="hud-chip" type="button">⛶ Full</button>
+            <button id="hudLiquidGlassBtn" class="hud-chip active" type="button">✨ Glass</button>
         </div>
         <div class="drawer-section-label">Stage Controls</div>
         <div class="hud-row">
-            <button id="hudRestartDrawerBtn" class="hud-chip" type="button" style="flex:1;"><svg class="wcs-ico wp-brass" aria-hidden="true"><use href="#wi-restart"/></svg><span class="wcs-lbl">Restart Stage</span></button>
-            <button id="hudHomeDrawerBtn" class="hud-chip" type="button" style="flex:1;"><svg class="wcs-ico wp-earth" aria-hidden="true"><use href="#wi-home"/></svg><span class="wcs-lbl">Main Menu</span></button>
+            <button id="hudRestartDrawerBtn" class="hud-chip" type="button" style="flex:1;">↻ Restart Stage</button>
+            <button id="hudHomeDrawerBtn" class="hud-chip" type="button" style="flex:1;">⌂ Main Menu</button>
         </div>
     </div>
 
     <!-- Compact Liquid Glass / Classic Bottom Dock -->
     <div id="topSpeedBar" class="sim-speed-pill" aria-label="Simulation speed">
-        <button id="hudSlowBtn" class="speed-btn" type="button" title="Slow Down" aria-label="Slow Down"><svg class="wcs-ico wp-silver" aria-hidden="true"><use href="#wi-minus"/></svg></button>
+        <button id="hudSlowBtn" class="speed-btn" type="button" title="Slow Down">−</button>
         <span id="hudSpeedLabel" class="speed-label">x1</span>
-        <button id="hudFastBtn" class="speed-btn" type="button" title="Speed Up" aria-label="Speed Up"><svg class="wcs-ico wp-silver" aria-hidden="true"><use href="#wi-plus"/></svg></button>
+        <button id="hudFastBtn" class="speed-btn" type="button" title="Speed Up">+</button>
     </div>
 
-    <button id="mobileHudToggle" type="button"><span class="wcs-lbl">Controls</span><svg class="wcs-ico wp-silver" aria-hidden="true"><use href="#wi-up"/></svg></button>
+    <button id="mobileHudToggle" type="button">Controls ▲</button>
     <div id="mobileHud">
-        <button id="hudPauseBtn" class="dock-btn icon-only" type="button" title="Pause / Play" aria-label="Pause / Play"><svg class="wcs-ico wp-brass" aria-hidden="true"><use href="#wi-pause"/></svg></button>
-        <button id="hudToolsBtn" class="dock-btn" type="button"><svg class="wcs-ico wp-silver" aria-hidden="true"><use href="#wi-pan"/></svg><span class="wcs-lbl">Pan</span></button>
-        <button id="hudViewBtn" class="dock-btn" type="button"><svg class="wcs-ico wp-water" aria-hidden="true"><use href="#wi-view"/></svg><span class="wcs-lbl">View</span></button>
-        <button id="hudPlaneBtn" class="dock-btn icon-only" type="button" title="Flight Mode" aria-label="Flight Mode"><svg class="wcs-ico wp-brass" aria-hidden="true"><use href="#wi-plane"/></svg></button>
-        <button id="hudRestartBtn" class="dock-btn icon-only" type="button" title="Restart Stage" aria-label="Restart Stage"><svg class="wcs-ico wp-brass" aria-hidden="true"><use href="#wi-restart"/></svg></button>
-        <button id="hudHomeBtn" class="dock-btn icon-only" type="button" title="Main Menu" aria-label="Main Menu"><svg class="wcs-ico wp-earth" aria-hidden="true"><use href="#wi-home"/></svg></button>
-        <button id="hudGuiBtn" class="dock-btn icon-only" type="button" title="Advanced Settings" aria-label="Advanced Settings"><svg class="wcs-ico wp-brass" aria-hidden="true"><use href="#wi-settings"/></svg></button>
-        <button id="hudHideBtn" class="dock-btn icon-only" type="button" title="Hide Controls" aria-label="Hide Controls"><svg class="wcs-ico wp-silver" aria-hidden="true"><use href="#wi-hide"/></svg></button>
+        <button id="hudPauseBtn" class="dock-btn icon-only" type="button" title="Pause / Play">⏸</button>
+        <button id="hudToolsBtn" class="dock-btn" type="button">✋ Pan</button>
+        <button id="hudViewBtn" class="dock-btn" type="button">🌤️ View</button>
+        <button id="hudPlaneBtn" class="dock-btn icon-only" type="button" title="Flight Mode">✈️</button>
+        <button id="hudRestartBtn" class="dock-btn icon-only" type="button" title="Restart Stage">↻</button>
+        <button id="hudHomeBtn" class="dock-btn icon-only" type="button" title="Main Menu">⌂</button>
+        <button id="hudGuiBtn" class="dock-btn icon-only" type="button" title="Advanced Settings">⚙️</button>
+        <button id="hudHideBtn" class="dock-btn icon-only" type="button" title="Hide Controls">▼</button>
     </div>
 
     <script>
