@@ -552,9 +552,9 @@ void main()
           float snowStick = snowDep * stickEff;
           float snowMeltedOnContact = snowDep - snowStick;
 
-          // Real temperature-dependent fluffiness (cold powder ~15:1 vs wet heavy snow ~6:1)
+          // Real temperature-dependent fluffiness (cold powder ~15:1 vs wet heavy snow ~6:1), paced for realistic gradual buildup
           float fluffSLR = mix(0.88, 2.15, smoothstep(0.4, -12.0, surfC)) * mix(1.0, 0.52, wetMixRatio);
-          float deltaSnowCm = snowStick * snowMassToHeight * 2.85 * fluffSLR;
+          float deltaSnowCm = snowStick * snowMassToHeight * 0.95 * fluffSLR;
           water[SNOW] = clamp(water[SNOW] + deltaSnowCm, 0.0, 4000.0);
 
           totalLiquidAdd += snowMeltedOnContact * 0.14;
