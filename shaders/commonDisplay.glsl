@@ -288,3 +288,61 @@ void bilerpWallVisBoth(sampler2D tex1, sampler2D tex2, isampler2D wallTex, vec2 
     out2 = vec4(0.0);
   }
 }
+
+// Strictly air-only bilinear filter for baseTex, waterTex, and lightTex.
+// NEVER snaps onto wall cells (distance == 0), preventing wall sentinels (e.g. GROUND_TEMP ~ 288K stored in water[CLOUD]
+// or darkened wall lightTex) from creating floating grey/white/teal rectangular boxes on rounded hill crests!
+void bilerpAirOnlyBoth(sampler2D baseT, sampler2D waterT, sampler2D lightT, isampler2D wallT, vec2 pos,
+                       out vec4 outBase, out vec4 outWater, out float outLit)
+{
+  vec2 st = pos - vec2(0.5);
+  vec2 ipos = floor(st);
+  vec2 fpos = fract(st);
+
+  for (int lift = 0; lift < 5; lift++) {
+    float iy0 = ipos.y + float(lift);
+    vec2 uvA = vec2(fract((ipos.x + 0.5) * texelSize.x), clamp((iy0 + 0.5) * texelSize.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
+    vec2 uvB = vec2(fract((ipos.x + 1.5) * texelSize.x), uvA.y);
+    vec2 uvC = vec2(uvA.x, clamp((iy0 + 1.5) * texelSize.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5));
+    vec2 uvD = vec2(uvB.x, uvC.y);
+
+    float wA = (texture(wallT, uvA)[1] != 0) ? ((1.0 - fpos.x) * (1.0 - fpos.y)) : 0.0;
+    float wB = (texture(wallT, uvB)[1] != 0) ? (fpos.x * (1.0 - fpos.y)) : 0.0;
+    float wC = (texture(wallT, uvC)[1] != 0) ? ((1.0 - fpos.x) * fpos.y) : 0.0;
+    float wD = (texture(wallT, uvD)[1] != 0) ? (fpos.x * fpos.y) : 0.0;
+    // Small epsilon weight on valid air corners when bilinear weight is near zero along an axis
+    if (texture(wallT, uvA)[1] != 0) wA = max(wA, 1e-4);
+    if (texture(wallT, uvB)[1] != 0) wB = max(wB, 1e-4);
+    if (texture(wallT, uvC)[1] != 0) wC = max(wC, 1e-4);
+    if (texture(wallT, uvD)[1] != 0) wD = max(wD, 1e-4);
+
+    float wSum = wA + wB + wC + wD;
+    if (wSum > 0.0) {
+      float inv = 1.0 / wSum;
+      vec4 bSum = vec4(0.0);
+      vec4 wtSum = vec4(0.0);
+      float lSum = 0.0;
+      if (wA > 0.0) { bSum += texture(baseT, uvA) * wA; wtSum += texture(waterT, uvA) * wA; lSum += texture(lightT, uvA)[0] * wA; }
+      if (wB > 0.0) { bSum += texture(baseT, uvB) * wB; wtSum += texture(waterT, uvB) * wB; lSum += texture(lightT, uvB)[0] * wB; }
+      if (wC > 0.0) { bSum += texture(baseT, uvC) * wC; wtSum += texture(waterT, uvC) * wC; lSum += texture(lightT, uvC)[0] * wC; }
+      if (wD > 0.0) { bSum += texture(baseT, uvD) * wD; wtSum += texture(waterT, uvD) * wD; lSum += texture(lightT, uvD)[0] * wD; }
+      outBase = bSum * inv;
+      outWater = wtSum * inv;
+      outLit = lSum * inv;
+      if (any(isnan(outBase)) || any(isinf(outBase)) || outBase[3] > 500.0 || outBase[3] < 100.0) {
+        outBase = vec4(0.0, 0.0, 0.0, 288.0);
+      }
+      if (any(isnan(outWater)) || any(isinf(outWater)) || outWater[0] > 500.0) {
+        outWater = vec4(0.0);
+      }
+      if (isnan(outLit) || isinf(outLit)) {
+        outLit = 0.0;
+      }
+      return;
+    }
+  }
+  outBase = vec4(0.0, 0.0, 0.0, 288.0);
+  outWater = vec4(0.0);
+  outLit = 0.0;
+}
+
