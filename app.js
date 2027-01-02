@@ -1860,9 +1860,9 @@ class Weatherstation
       c.fillText(this.#solarPower.toFixed(0) + ' W/m²', 23, 44);
       c.save();
       c.textAlign = 'right';
-      c.font = '9.5px Arial';
-      c.fillStyle = '#cbd5e1';
-      c.fillText('Alt ' + altStr, w - 8, 44);
+      c.font = '10.5px Arial';
+      c.fillStyle = '#e2e8f0';
+      c.fillText('Alt ' + altStr, w - 9, 44);
       c.restore();
       if (this.#isOnLand && this.#groundTemp > -80.0) {
         c.fillStyle = '#fde68a';
@@ -1886,9 +1886,9 @@ class Weatherstation
       c.fillText(printVelocity(this.#velocity), 9, 43);
       c.save();
       c.textAlign = 'right';
-      c.font = '9.5px Arial';
-      c.fillStyle = '#cbd5e1';
-      c.fillText('Alt ' + altStr, w - 8, 47);
+      c.font = '10.5px Arial';
+      c.fillStyle = '#e2e8f0';
+      c.fillText('Alt ' + altStr, w - 9, 43);
       c.restore();
 
       // Show live precipitation type & intensity meter bar from actual simulation textures
@@ -2392,7 +2392,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   await setLoadingBar();
 
   // Start fetching shader bundle + texture images immediately in background while UI initializes
-  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg44', {cache : 'no-store'})
+  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg45', {cache : 'no-store'})
     .then((r) => r.ok ? r.json() : null)
     .catch(() => null);
   const _preloadedImagesPromise = Promise.all([
