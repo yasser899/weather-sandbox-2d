@@ -609,8 +609,22 @@ window.isLiquidGlassEnabled = function() {
 };
 
 // === WCS2D Unified Hand-Drawn Scientific Line-Art Helpers (SVG + Canvas 2D) ===
+const WCS_ICON_FAMILIES = {
+  play: 'green', pause: 'brass', minus: 'silver', plus: 'silver', close: 'rose',
+  restart: 'brass', home: 'earth', settings: 'brass', hide: 'silver', up: 'silver',
+  invert: 'peri', fullwidth: 'wind', view: 'water', pan: 'silver', heat: 'warm',
+  cool: 'ice', cloud: 'cloud', 'clear-cloud': 'sun', vapor: 'water', wind: 'wind',
+  smoke: 'smoke', station: 'brass', 'del-probe': 'rose', land: 'earth',
+  'lower-land': 'earth', sea: 'water', fire: 'fire', moist: 'green', trees: 'green',
+  snow: 'ice', 'clear-snow': 'sun', urban: 'stone', runway: 'stone', industry: 'smoke',
+  graph: 'teal', drops: 'water', vectors: 'wind', 'clear-probes': 'rose',
+  'reset-view': 'brass', fullscreen: 'silver', glass: 'ice', plane: 'brass',
+  'exit-plane': 'rose', gear: 'stone', brake: 'rose', ap: 'peri', turn: 'wind',
+  cam: 'stone', engine: 'brass'
+};
 function wcsIconMarkup(name) {
-  return '<svg class="wcs-ico" aria-hidden="true"><use href="#wi-' + name + '"/></svg>';
+  const fam = WCS_ICON_FAMILIES[name] || 'silver';
+  return '<svg class="wcs-ico wp-' + fam + '" aria-hidden="true"><use href="#wi-' + name + '"/></svg>';
 }
 function wcsDrawCanvasGlyph(c, kind, cx, cy, size, color) {
   const r = (size || 10) * 0.5;
@@ -2357,7 +2371,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   await setLoadingBar();
 
   // Start fetching shader bundle + texture images immediately in background while UI initializes
-  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg38', {cache : 'no-store'})
+  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg39', {cache : 'no-store'})
     .then((r) => r.ok ? r.json() : null)
     .catch(() => null);
   const _preloadedImagesPromise = Promise.all([
