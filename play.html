@@ -14,7 +14,7 @@
     <script type="text/javascript" src="libraries/pako.min.js"></script>
     <script type="text/javascript" src="libraries/chart.js"></script>
     <script type="text/javascript" src="libraries/chartjs-adapter-date-fns.js"></script>
-    <script type="text/javascript" src="app.js?v=physupg39"></script>
+    <script type="text/javascript" src="app.js?v=physupg40"></script>
     <link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
     <style>
         :root {
@@ -1513,7 +1513,6 @@
         .hud-chip,
         .hud-btn,
         .dock-btn,
-        #mobileHudToggle,
         #setupStartBtn {
             display: inline-flex;
             align-items: center;
@@ -1522,7 +1521,11 @@
         .hud-chip { gap: 2px; }
         .hud-btn { gap: 1px; }
         .dock-btn { gap: 2px; }
-        #mobileHudToggle { gap: 5px; }
+        #mobileHudToggle {
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
         #mobileHudToggle .wcs-ico,
         .speed-btn .wcs-ico {
             width: 13px;
