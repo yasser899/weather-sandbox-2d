@@ -833,8 +833,8 @@ void main()
             float sC0 = sanitizeFloat(texture(lightTex, litUvC)[0], 0.0);
             float sR0 = sanitizeFloat(texture(lightTex, litUvR)[0], 0.0);
             float surfLit = max((origLocalX < 0.5) ? mix(sL0, sC0, origLocalX + 0.5) : mix(sC0, sR0, origLocalX - 0.5), 0.0) / standardSunBrightness;
-            // Smoothly decay to zero by surfDepth = 4.2 so deep underground never shows stair-stepped blocks
-            float depthFade = pow(0.36, clamp(surfDepth, 0.0, 8.0)) * (1.0 - smoothstep(2.4, 4.2, surfDepth));
+            // Smoothly decay to zero by surfDepth = 2.5 so underground rock is completely smooth with zero stair-stepped blocks
+            float depthFade = pow(0.28, clamp(surfDepth, 0.0, 8.0)) * (1.0 - smoothstep(1.1, 2.5, surfDepth));
             lightIntensity = clamp(surfLit, 0.0, 4.0) * depthFade;
           } else {
             // Deep underground rock is strictly unlit (eliminates stair-stepped grey blocks!)
@@ -1236,7 +1236,7 @@ void main()
             float sCA0 = sanitizeFloat(texture(lightTex, wrapSimUv(vec2(cxLA * texelSize.x, smoothAirYA)))[0], 0.0);
             float sRA0 = sanitizeFloat(texture(lightTex, wrapSimUv(vec2((cxLA + 1.0) * texelSize.x, smoothAirYA)))[0], 0.0);
             float surfLitA = max((origLocalX < 0.5) ? mix(sLA0, sCA0, origLocalX + 0.5) : mix(sCA0, sRA0, origLocalX - 0.5), 0.0) / standardSunBrightness;
-            float groundLitA = clamp(surfLitA, 0.0, 4.0) * pow(0.36, clamp(surfDepthA, 0.0, 8.0)) * (1.0 - smoothstep(2.8, 4.5, surfDepthA));
+            float groundLitA = clamp(surfLitA, 0.0, 4.0) * pow(0.28, clamp(surfDepthA, 0.0, 8.0)) * (1.0 - smoothstep(1.1, 2.5, surfDepthA));
             lightIntensity = mix(lightIntensity, groundLitA, tMaskA);
           }
           if (tMaskA > 0.5) {
