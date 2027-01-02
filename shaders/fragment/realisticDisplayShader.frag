@@ -562,52 +562,28 @@ bool evalSmoothTerrainHeight(vec2 fCoord, ivec4 wCenter, out float outH, out flo
   float surfRow0 = cy - float(wCenter[VERT_DISTANCE]);
   outSurfUv = wrapSimUv(vec2(cx * texelSize.x, surfRow0 * texelSize.y));
 
-  // Skip solid water cells and flat runways; allow near-surface air cells over sea to receive smooth curved coastal bank taper!
-  if ((wCenter[TYPE] == WALLTYPE_WATER && wCenter[DISTANCE] == 0) ||
-      wCenter[TYPE] == WALLTYPE_RUNWAY ||
-      wCenter[VERT_DISTANCE] < -4 || wCenter[VERT_DISTANCE] > 6) {
+  // Skip water columns and flat runways; extend depth to -8 so rock transition (complete by depth ~3) is 100% invisible with zero underground stair-steps!
+  if (wCenter[TYPE] == WALLTYPE_WATER || wCenter[TYPE] == WALLTYPE_RUNWAY ||
+      wCenter[VERT_DISTANCE] < -8 || wCenter[VERT_DISTANCE] > 6) {
     outH = h0;
     outDHdX = 0.0;
     return false;
   }
 
   float hs[5];
-  bool isAirOverSea = (wCenter[TYPE] == WALLTYPE_WATER && wCenter[DISTANCE] != 0);
-  if (isAirOverSea) {
-    hs[2] = HYDRO_SEA_BASE - float(wCenter[VERT_DISTANCE]);
-    // Only run smooth coastal bank taper when there is actual adjacent land (fast skip over open ocean!)
-    bool hasAdjLand = false;
-    for (int k = -2; k <= 2; k++) {
-      if (k == 0) continue;
-      vec2 nUv = wrapSimUv(vec2((cx + float(k)) * texelSize.x, cy * texelSize.y));
-      ivec4 nw = texture(wallTex, nUv);
-      if (nw[TYPE] != WALLTYPE_WATER && nw[TYPE] != WALLTYPE_RUNWAY && nw[VERT_DISTANCE] >= -60 && nw[VERT_DISTANCE] <= 60) {
-        hasAdjLand = true;
-        hs[k + 2] = clamp(1.0 - float(nw[VERT_DISTANCE]), hs[2] - 0.5, hs[2] + 3.5);
-      } else {
-        hs[k + 2] = hs[2];
-      }
-    }
-    if (!hasAdjLand) {
-      outH = h0;
-      outDHdX = 0.0;
-      return false;
-    }
-  } else {
-    hs[2] = h0;
-    for (int k = -2; k <= 2; k++) {
-      if (k == 0)
-        continue;
-      vec2 nUv = wrapSimUv(vec2((cx + float(k)) * texelSize.x, cy * texelSize.y));
-      ivec4 nw = texture(wallTex, nUv);
-      if (nw[TYPE] == WALLTYPE_WATER || nw[VERT_DISTANCE] < -60 || nw[VERT_DISTANCE] > 60) {
-        float fallback = (nw[TYPE] == WALLTYPE_WATER) ? min(h0 - 0.25, HYDRO_SEA_BASE - float(nw[VERT_DISTANCE])) : h0;
-        hs[k + 2] = clamp(fallback, h0 - 4.0, h0 + 4.0);
-      } else if (nw[TYPE] == WALLTYPE_RUNWAY) {
-        hs[k + 2] = clamp(1.0 - float(nw[VERT_DISTANCE]), h0 - 2.0, h0 + 2.0);
-      } else {
-        hs[k + 2] = clamp(1.0 - float(nw[VERT_DISTANCE]), h0 - 5.0, h0 + 5.0);
-      }
+  hs[2] = h0;
+  for (int k = -2; k <= 2; k++) {
+    if (k == 0)
+      continue;
+    vec2 nUv = wrapSimUv(vec2((cx + float(k)) * texelSize.x, cy * texelSize.y));
+    ivec4 nw = texture(wallTex, nUv);
+    if (nw[TYPE] == WALLTYPE_WATER || nw[VERT_DISTANCE] < -60 || nw[VERT_DISTANCE] > 60) {
+      float fallback = (nw[TYPE] == WALLTYPE_WATER) ? (HYDRO_SEA_BASE - float(nw[VERT_DISTANCE])) : h0;
+      hs[k + 2] = clamp(fallback, h0 - 4.0, h0 + 4.0);
+    } else if (nw[TYPE] == WALLTYPE_RUNWAY) {
+      hs[k + 2] = clamp(1.0 - float(nw[VERT_DISTANCE]), h0 - 2.0, h0 + 2.0);
+    } else {
+      hs[k + 2] = clamp(1.0 - float(nw[VERT_DISTANCE]), h0 - 5.0, h0 + 5.0);
     }
   }
 
@@ -669,11 +645,34 @@ void main()
     float surfSnow0 = (fx0 < 0.5) ? mix(snowL0, snowC0, fx0 + 0.5) : mix(snowC0, snowR0, fx0 - 0.5);
 
     if (wall[TYPE] == WALLTYPE_WATER) {
-      // Seamless deepening ocean water below y = 0 (eliminates green grass lawn underneath the sea in u62j9o / 3ojtt6!)
+      // Exact match to case WALLTYPE_WATER at y = 0.0 (eliminates horizontal color step at y = 0.0!)
       float subDepth0 = max(HYDRO_SEA_BASE - fragCoord.y, 0.0);
-      vec3 midCol0 = vec3(0.07, 0.30, 0.52);
+      float cx0 = floor(fragCoord.x) + 0.5;
+      bool adjL0 = (wallL0[DISTANCE] == 0 && wallL0[TYPE] != WALLTYPE_WATER);
+      bool adjR0 = (wallR0[DISTANCE] == 0 && wallR0[TYPE] != WALLTYPE_WATER);
+      ivec4 wallL20 = texture(wallTex, vec2(fract((cx0 - 2.0) * texelSize.x), texelSize.y * 0.5));
+      ivec4 wallR20 = texture(wallTex, vec2(fract((cx0 + 2.0) * texelSize.x), texelSize.y * 0.5));
+      bool adjL20 = (wallL20[DISTANCE] == 0 && wallL20[TYPE] != WALLTYPE_WATER);
+      bool adjR20 = (wallR20[DISTANCE] == 0 && wallR20[TYPE] != WALLTYPE_WATER);
+      float shoreDist0 = 3.0;
+      if (adjL0) shoreDist0 = min(shoreDist0, fx0);
+      else if (adjL20) shoreDist0 = min(shoreDist0, 1.0 + fx0);
+      if (adjR0) shoreDist0 = min(shoreDist0, 1.0 - fx0);
+      else if (adjR20) shoreDist0 = min(shoreDist0, 2.0 - fx0);
+      float coastGrad0 = 1.0 - smoothstep(0.0, 2.6, shoreDist0);
+
+      vec3 coastalAqua0 = vec3(0.20, 0.54, 0.62);
+      vec3 shallowCol0 = mix(vec3(0.14, 0.46, 0.58), coastalAqua0, coastGrad0 * 0.85);
+      vec3 midCol0 = mix(vec3(0.07, 0.30, 0.52), vec3(0.11, 0.40, 0.56), coastGrad0 * 0.55);
       vec3 deepCol0 = vec3(0.03, 0.13, 0.28);
-      vec3 seaCol0 = mix(midCol0, deepCol0, smoothstep(0.4, 5.2, subDepth0));
+      float effDepth0 = subDepth0 * mix(1.0, 0.48, coastGrad0);
+      vec3 seaCol0 = mix(shallowCol0, midCol0, smoothstep(0.0, 1.6, effDepth0));
+      seaCol0 = mix(seaCol0, deepCol0, smoothstep(1.4, 5.8, effDepth0));
+      if (adjL0 || adjR0 || adjL20 || adjR20) {
+        float bankSlope0 = 1.0 - smoothstep(0.0, 2.1, shoreDist0);
+        float bedFade0 = bankSlope0 * (1.0 - smoothstep(0.0, 2.4, subDepth0));
+        seaCol0 = mix(seaCol0, vec3(0.24, 0.50, 0.56), bedFade0 * 0.34);
+      }
       float surfLit0 = clamp(sanitizeFloat(texture(lightTex, airUv0)[0], 0.0) / standardSunBrightness, 0.0, 4.0);
       color = seaCol0;
       opacity = 1.0;
@@ -683,11 +682,15 @@ void main()
       float vR0 = (wallR0[TYPE] != WALLTYPE_WATER) ? float(-wallR0[VERT_DISTANCE]) : float(-wall[VERT_DISTANCE]);
       float vSmooth0 = (fx0 < 0.5) ? mix(vL0, float(-wall[VERT_DISTANCE]), fx0 + 0.5) : mix(float(-wall[VERT_DISTANCE]), vR0, fx0 - 0.5);
       float depth = vSmooth0 - fragCoord.y;
+      float surfDepth0 = max(1.0 + depth, 0.0);
 
-      color = getWallColorEx(depth, max(1.0 + depth, 0.0), slopeSteep0, clamp(slopeGrad0, -1.0, 1.0), airRain0, surfState0, float(wall[VEGETATION]), surfSnow0);
+      color = getWallColorEx(depth, surfDepth0, slopeSteep0, clamp(slopeGrad0, -1.0, 1.0), airRain0, surfState0, float(wall[VEGETATION]), surfSnow0);
 
-      lightIntensity = clamp(sanitizeFloat(texture(lightTex, vec2(fract(texCoord.x), texelSize.y))[0], 0.0) / standardSunBrightness, 0.0, 4.0); // sample lowest part of sim area
-      lightIntensity *= pow(0.5, -fragCoord.y);                                                     // 0.5 should be same as in lightingshader deeper is darker
+      // Exact same surface-depth light decay as y >= 0.0 (eliminates horizontal y=0 seam & bright vertical shoreline stripe!)
+      float surfAirY0 = clamp((float(-wall[VERT_DISTANCE]) + 2.0) * texelSize.y, texelSize.y * 0.5, 1.0 - texelSize.y * 0.5);
+      float surfLitL0 = clamp(sanitizeFloat(texture(lightTex, vec2(fract(texCoord.x), surfAirY0))[0], 0.0) / standardSunBrightness, 0.0, 4.0);
+      float depthFade0 = pow(0.28, clamp(surfDepth0, 0.0, 8.0)) * (1.0 - smoothstep(1.1, 2.5, surfDepth0));
+      lightIntensity = surfLitL0 * depthFade0;
     }
 
   } else {
@@ -796,7 +799,7 @@ void main()
           float surfSnowW = max(water[SNOW], 0.0);
           vec4 surfUseState = surfState;
           float vegUse = float(wall[VEGETATION]);
-          if (hasSmoothTerrain && wall[VERT_DISTANCE] >= -4) {
+          if (hasSmoothTerrain && wall[VERT_DISTANCE] >= -8) {
             vec4 sw = sanitizeVec4(texture(waterTex, smoothSurfUv), water);
             ivec4 swall = texture(wallTex, smoothSurfUv);
             surfSnowW = max(sw[SNOW], 0.0);
