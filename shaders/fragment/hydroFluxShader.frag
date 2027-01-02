@@ -78,9 +78,9 @@ void main()
   float zL = float(bedL) + (isSeaL ? 0.0 : 1.0);
   float zR = float(bedR) + (isSeaR ? 0.0 : 1.0);
 
-  float HC = isSeaC ? max(HYDRO_SEA_BASE + clamp(stC[HYDRO_DEPTH], -0.22, 4.5), 0.08) : max(stC[HYDRO_DEPTH], 0.0);
-  float HL = isSeaL ? max(HYDRO_SEA_BASE + clamp(stL[HYDRO_DEPTH], -0.22, 4.5), 0.08) : max(stL[HYDRO_DEPTH], 0.0);
-  float HR = isSeaR ? max(HYDRO_SEA_BASE + clamp(stR[HYDRO_DEPTH], -0.22, 4.5), 0.08) : max(stR[HYDRO_DEPTH], 0.0);
+  float HC = isSeaC ? max(HYDRO_SEA_BASE + clamp(stC[HYDRO_DEPTH], -0.22, 1.8), 0.08) : max(stC[HYDRO_DEPTH], 0.0);
+  float HL = isSeaL ? max(HYDRO_SEA_BASE + clamp(stL[HYDRO_DEPTH], -0.22, 1.8), 0.08) : max(stL[HYDRO_DEPTH], 0.0);
+  float HR = isSeaR ? max(HYDRO_SEA_BASE + clamp(stR[HYDRO_DEPTH], -0.22, 1.8), 0.08) : max(stR[HYDRO_DEPTH], 0.0);
 
   float uC = clamp(stC[HYDRO_VEL], -MAX_HYDRO_VEL, MAX_HYDRO_VEL);
   float uL = clamp(stL[HYDRO_VEL], -MAX_HYDRO_VEL, MAX_HYDRO_VEL);
@@ -93,7 +93,7 @@ void main()
   }
 
   float dt = clamp(hydroDt, 0.05, 0.22);
-  const float GRAV = 0.85;
+  const float GRAV = 0.55;
 
   // Compute exact symmetric left & right interface fluxes
   vec3 fL = evalShallowFace(zL, HL, uL, zC, HC, uC, dt, GRAV); // positive: L -> C
@@ -120,44 +120,48 @@ void main()
     float pL = 0.5 * GRAV * (hL_s * hL_s - hC_L * hC_L);
     float pR = 0.5 * GRAV * (hC_R * hC_R - hR_s * hR_s);
 
-    // Gentle direct downhill gravity pull on steep exposed slopes where water cascades off a ledge
-    float slopeDropR = max(zC - zR, 0.0) * smoothstep(0.0, 0.06, hC_R);
-    float slopeDropL = max(zC - zL, 0.0) * smoothstep(0.0, 0.06, hC_L);
-    float cascadeAccel = (slopeDropR - slopeDropL) * 0.22 * min(HC, 0.35);
+    // Gentle direct downhill gravity pull on steep exposed land slopes only (disabled on calm sea shorelines to prevent beach surge spikes)
+    float cascadeAccel = 0.0;
+    if (!isSeaC) {
+      float slopeDropR = (!isSeaR ? max(zC - zR, 0.0) : clamp(zC - (zR + HR), 0.0, 1.5)) * smoothstep(0.0, 0.08, hC_R);
+      float slopeDropL = (!isSeaL ? max(zC - zL, 0.0) : clamp(zC - (zL + HL), 0.0, 1.5)) * smoothstep(0.0, 0.08, hC_L);
+      cascadeAccel = (slopeDropR - slopeDropL) * 0.16 * min(HC, 0.30);
+    }
 
     float uStar = (HC * uC + (momFluxL - momFluxR + (pL + pR) * 0.50 + cascadeAccel) * dt) / max(H_new, 0.03);
 
-    // Collocated-grid viscosity stabilization across connected wet neighbors (eliminates odd-even waves)
-    float wLwet = smoothstep(0.002, 0.02, HL);
-    float wRwet = smoothstep(0.002, 0.02, HR);
+    // Collocated-grid viscosity stabilization across connected same-type wet neighbors (eliminates odd-even waves & coastal spikes)
+    float wLwet = smoothstep(0.002, 0.02, HL) * ((isSeaL == isSeaC) ? 1.0 : 0.0);
+    float wRwet = smoothstep(0.002, 0.02, HR) * ((isSeaR == isSeaC) ? 1.0 : 0.0);
     if (wLwet + wRwet > 0.5) {
       float uAvg = (uL * wLwet + uR * wRwet) / max(wLwet + wRwet, 1e-4);
-      uStar = mix(uStar, uAvg, 0.08);
+      uStar = mix(uStar, uAvg, 0.12);
     }
 
     // Surface wind stress transfers horizontal momentum to open water & lakes
     int airY = min(bedC + 1, H - 1);
     float airWindX = clamp(sanitizeFloat(texelFetch(baseTex, ivec2(ix, airY), 0)[VX], 0.0), -MAX_VEL, MAX_VEL);
-    float windExposure = isSeaC ? 0.045 : (0.024 * smoothstep(0.02, 0.25, H_new));
+    float windExposure = isSeaC ? 0.036 : (0.020 * smoothstep(0.02, 0.25, H_new));
     uStar += airWindX * windExposure * dt;
 
     // Terrain-type-specific Manning roughness & semi-implicit unconditionally stable friction
     float vegF = clamp(float(wC[VEGETATION]) / 127.0, 0.0, 1.0);
     float localSlope = 0.5 * abs(zR - zL);
-    float roughness = 0.42;
+    float roughness = 0.48;
     if (isSeaC) {
-      roughness = 0.08;  // smooth open water wave propagation
+      // Gentle shoaling friction right against coastal land stops upward wave spikes at beaches
+      roughness = (!isSeaL || !isSeaR) ? 0.42 : 0.12;
     } else if (wC[TYPE] == WALLTYPE_RUNWAY) {
-      roughness = 0.18;  // smooth asphalt drainage
+      roughness = 0.22;  // smooth asphalt drainage
     } else if (wC[TYPE] == WALLTYPE_URBAN || wC[TYPE] == WALLTYPE_INDUSTRIAL) {
-      roughness = 0.55;  // street curbs & urban flow resistance
+      roughness = 0.62;  // street curbs & urban flow resistance
     } else if (localSlope > 0.45 && vegF < 0.22) {
-      roughness = 0.24;  // fast mountain rock channels & cascades
+      roughness = 0.28;  // steady mountain rock channels & cascades
     } else {
-      roughness = mix(0.35, 0.90, vegF); // grasslands vs dense forests
+      roughness = mix(0.42, 0.95, vegF); // grasslands vs dense forests
     }
 
-    float bedDrag = roughness * (0.30 + abs(uStar) * 1.15) / pow(max(H_new, 0.05), 0.60);
+    float bedDrag = roughness * (0.34 + abs(uStar) * 1.25) / pow(max(H_new, 0.05), 0.60);
     u_new = clamp(uStar / (1.0 + bedDrag * dt), -MAX_HYDRO_VEL, MAX_HYDRO_VEL);
     if (abs(u_new) < 1e-4) {
       u_new = 0.0;
@@ -176,14 +180,14 @@ void main()
   }
 
   float localSlope = 0.5 * abs(zR - zL);
-  float rapidsGen = clamp(abs(u_new) * (0.45 + localSlope * 1.45) * smoothstep(0.006, 0.05, H_new), 0.0, 1.0);
+  float rapidsGen = clamp(abs(u_new) * (0.42 + localSlope * 1.25) * smoothstep(0.008, 0.06, H_new), 0.0, 1.0);
   // Hydraulic jump / waterfall plunge-pool turbulence where fast inflow slams into deeper standing water
   float inflowSurge = max(qL - qR, 0.0) * dt;
-  float plungeGen = clamp(inflowSurge * (2.5 + localSlope * 4.5), 0.0, 0.95);
-  float turb_new = clamp(max(turbAdv * 0.972, max(rapidsGen * 0.85, plungeGen)), 0.0, 1.0);
+  float plungeGen = clamp(inflowSurge * (2.2 + localSlope * 3.8), 0.0, 0.90);
+  float turb_new = clamp(max(turbAdv * 0.972, max(rapidsGen * 0.80, plungeGen)), 0.0, 1.0);
 
   // Convert back to stored channel convention
-  float storedH = isSeaC ? clamp(H_new - HYDRO_SEA_BASE, -0.22, 4.5) : clamp(H_new, 0.0, MAX_HYDRO_DEPTH);
+  float storedH = isSeaC ? clamp(H_new - HYDRO_SEA_BASE, -0.22, 1.8) : clamp(H_new, 0.0, MAX_HYDRO_DEPTH);
 
   hydroOut = vec4(
     sanitizeFloat(storedH, 0.0),

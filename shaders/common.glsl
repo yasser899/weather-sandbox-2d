@@ -126,8 +126,8 @@ precision highp isampler2D;
 #define HYDRO_VEL 1    // horizontal shallow-water flow velocity (cells/substep)
 #define HYDRO_TURB 2   // turbulence, rapids foam & rain-impact ripple energy (0..1)
 #define HYDRO_BED 3    // cached top solid/water surface cell index z_b(x)
-#define MAX_HYDRO_DEPTH 4.5
-#define MAX_HYDRO_VEL 1.45
+#define MAX_HYDRO_DEPTH 3.5
+#define MAX_HYDRO_VEL 1.25
 #define HYDRO_SEA_BASE 0.80
 
 

@@ -545,7 +545,7 @@ vec4 getAirColor(vec2 fragCoordIn)
   bilerpWallVisBoth(baseTex, waterTex, wallTex, bndFragCoord, base, water);
   wall = texture(wallTex, bndUv);
   precipPhase = (water[PRECIPITATION] > 0.002) ? bilerpWallVis(precipPhaseTex, wallTex, bndFragCoord) : vec4(0.0);
-  lightIntensity = clamp(sanitizeFloat(texture(lightTex, bndUv)[0], 0.0) / standardSunBrightness, 0.0, 4.0);
+  lightIntensity = clamp(sanitizeFloat(bilerpWallVis(lightTex, wallTex, bndFragCoord)[0], 0.0) / standardSunBrightness, 0.0, 4.0);
   return computeAirColor();
 }
 
@@ -731,8 +731,8 @@ void main()
         // Exact perpendicular distance below the C1-smooth terrain curve (uniform grass rim, zero sharp corners!)
         float signedDist = (smoothH - origLocalY) * terrainInvNorm;
         if (hasSmoothTerrain && signedDist < -terrainAA) {
-          // Rounded-off upper corner of a wall cell: sample true sky/air cleanly above the smooth curve
-          vec4 airCol = getAirColor(vec2(fragCoord.x, floor(fragCoord.y) + max(smoothH, 1.0) + 1.05));
+          // Rounded-off upper corner of a wall cell: sample true sky/air continuously with zero cell-row stair-stepping
+          vec4 airCol = getAirColor(vec2(fragCoord.x, fragCoord.y + 0.5));
           color = airCol.rgb;
           opacity = airCol.a;
         } else {
@@ -796,7 +796,7 @@ void main()
           if (hasSmoothTerrain && signedDist < terrainAA) {
             float terrainLight = lightIntensity;
             vec3 groundOnLight = onLight;
-            vec4 airCol = getAirColor(vec2(fragCoord.x, floor(fragCoord.y) + max(smoothH, 1.0) + 1.05));
+            vec4 airCol = getAirColor(vec2(fragCoord.x, fragCoord.y + 0.5));
             float airLight = lightIntensity;
             float tMask = smoothstep(-terrainAA, terrainAA, signedDist);
             color = mix(airCol.rgb, groundCol, tMask);
@@ -816,15 +816,43 @@ void main()
         vec4 hyC = sanitizeVec4(texture(hydroTex, vec2(fract(cxW * texelSize.x), 0.5)), vec4(0.0));
         vec4 hyL = sanitizeVec4(texture(hydroTex, vec2(fract((cxW - 1.0) * texelSize.x), 0.5)), hyC);
         vec4 hyR = sanitizeVec4(texture(hydroTex, vec2(fract((cxW + 1.0) * texelSize.x), 0.5)), hyC);
+
+        // CRITICAL: Only blend hydrology height/velocity/turbulence with neighbors that are ALSO open water!
+        // Never allow rainwater puddles on adjacent land beaches to drag the sea surface UP at shorelines!
+        int bedWC = clamp(int(floor(hyC[HYDRO_BED] + 0.5)), 0, int(resolution.y) - 1);
+        int bedWL = clamp(int(floor(hyL[HYDRO_BED] + 0.5)), 0, int(resolution.y) - 1);
+        int bedWR = clamp(int(floor(hyR[HYDRO_BED] + 0.5)), 0, int(resolution.y) - 1);
+        bool nSeaL = (texture(wallTex, wrapSimUv(vec2((cxW - 1.0) * texelSize.x, (float(bedWL) + 0.5) * texelSize.y)))[TYPE] == WALLTYPE_WATER) && (abs(bedWL - bedWC) <= 1);
+        bool nSeaR = (texture(wallTex, wrapSimUv(vec2((cxW + 1.0) * texelSize.x, (float(bedWR) + 0.5) * texelSize.y)))[TYPE] == WALLTYPE_WATER) && (abs(bedWR - bedWC) <= 1);
+        if (!nSeaL) hyL = hyC;
+        if (!nSeaR) hyR = hyC;
+
         float tW = fract(fragCoord.x);
         float hydroSurge = (tW < 0.5) ? mix(hyL[HYDRO_DEPTH], hyC[HYDRO_DEPTH], tW + 0.5) : mix(hyC[HYDRO_DEPTH], hyR[HYDRO_DEPTH], tW - 0.5);
         float hydroVel = (tW < 0.5) ? mix(hyL[HYDRO_VEL], hyC[HYDRO_VEL], tW + 0.5) : mix(hyC[HYDRO_VEL], hyR[HYDRO_VEL], tW - 0.5);
         float hydroTurb = clamp((tW < 0.5) ? mix(hyL[HYDRO_TURB], hyC[HYDRO_TURB], tW + 0.5) : mix(hyC[HYDRO_TURB], hyR[HYDRO_TURB], tW - 0.5), 0.0, 1.0);
 
+        bool adjLeftLand = (wallXmY0[DISTANCE] == 0 && wallXmY0[TYPE] != WALLTYPE_WATER);
+        bool adjRightLand = (wallXpY0[DISTANCE] == 0 && wallXpY0[TYPE] != WALLTYPE_WATER);
+        bool adjLeftLand2 = (texture(wallTex, wrapSimUv(vec2((cxW - 2.0) * texelSize.x, texCoord.y)))[TYPE] != WALLTYPE_WATER) && (texture(wallTex, wrapSimUv(vec2((cxW - 2.0) * texelSize.x, texCoord.y)))[DISTANCE] == 0);
+        bool adjRightLand2 = (texture(wallTex, wrapSimUv(vec2((cxW + 2.0) * texelSize.x, texCoord.y)))[TYPE] != WALLTYPE_WATER) && (texture(wallTex, wrapSimUv(vec2((cxW + 2.0) * texelSize.x, texCoord.y)))[DISTANCE] == 0);
+
+        float localX = fract(fragCoord.x);
+        float localY = fract(fragCoord.y);
+
+        // Smooth distance-to-shore across ~2.5 cells for natural shallow turquoise coastal gradient & calm shore waves
+        float shoreDistCols = 3.0;
+        if (adjLeftLand) shoreDistCols = min(shoreDistCols, localX);
+        else if (adjLeftLand2) shoreDistCols = min(shoreDistCols, 1.0 + localX);
+        if (adjRightLand) shoreDistCols = min(shoreDistCols, 1.0 - localX);
+        else if (adjRightLand2) shoreDistCols = min(shoreDistCols, 2.0 - localX);
+        float coastGrad = 1.0 - smoothstep(0.0, 2.6, shoreDistCols); // 1 right at beach -> 0 open sea
+        float shoreWaveDamp = mix(1.0, 0.35, 1.0 - smoothstep(0.0, 1.1, shoreDistCols));
+
         // Multi-octave directional wind & flow waves (zoom-adaptive LOD)
         const int numWaveComp = 5;
         const float freqs[numWaveComp] = float[numWaveComp](2.3, 3.7, 5.1, 7.6, 21.7);
-        const float amps[numWaveComp] = float[numWaveComp](0.042, 0.026, 0.017, 0.012, 0.004);
+        const float amps[numWaveComp] = float[numWaveComp](0.036, 0.022, 0.015, 0.010, 0.004);
         const float speeds[numWaveComp] = float[numWaveComp](0.006, 0.011, 0.018, 0.025, 0.05);
         const float phases[numWaveComp] = float[numWaveComp](1.2, 3.9, 0.7, 5.1, 3.1);
 
@@ -845,12 +873,9 @@ void main()
         float windSpeed = clamp(baseAirW[VX] * 10.0, -3.5, 3.5);
         float rainAboveW = clamp(waterAirW[PRECIPITATION], 0.0, 2.0);
 
-        float flowWave = sin(fragCoord.x * 6.4 - hydroVel * tAnim * 0.25) * 0.016 * clamp(abs(hydroVel) * 2.5, 0.0, 1.0);
-        float rainWave = sin(fragCoord.x * 16.0 - tAnim * 0.28) * 0.008 * smoothstep(0.005, 0.08, rainAboveW) * lodHigh;
-        float waterLevel = HYDRO_SEA_BASE + clamp(hydroSurge, -0.22, 0.35) + waveSignalL * max(-windSpeed, 0.08) + waveSignalR * max(windSpeed, 0.08) + flowWave + rainWave;
-
-        float localX = fract(fragCoord.x);
-        float localY = fract(fragCoord.y);
+        float flowWave = sin(fragCoord.x * 6.4 - hydroVel * tAnim * 0.25) * 0.014 * clamp(abs(hydroVel) * 2.5, 0.0, 1.0);
+        float rainWave = sin(fragCoord.x * 16.0 - tAnim * 0.28) * 0.007 * smoothstep(0.005, 0.08, rainAboveW) * lodHigh;
+        float waterLevel = clamp(HYDRO_SEA_BASE + clamp(hydroSurge, -0.22, 0.20) + (waveSignalL * max(-windSpeed, 0.08) + waveSignalR * max(windSpeed, 0.08) + flowWave + rainWave) * shoreWaveDamp, 0.58, 1.0);
         float waterAA = max(cellPx * 0.72, 0.012);
 
         if (wall[VERT_DISTANCE] == 0 && localY > waterLevel + waterAA) { // air above calm/depressed wave trough
@@ -863,55 +888,62 @@ void main()
 
           // Sample true overlying sky/cloud light & color for authentic atmospheric reflection
           float surfLitW = clamp(sanitizeFloat(texture(lightTex, uvAirW)[0], 0.0) / standardSunBrightness, 0.0, 4.0);
-          float depthLight = surfLitW * exp(-subDepth * 0.24);
-          lightIntensity = max(depthLight, lightIntensity * 0.45);
+          float depthLight = surfLitW * exp(-subDepth * 0.28);
+          lightIntensity = max(depthLight, lightIntensity * 0.40);
 
-          // Beer-Lambert optical water coloration: clear coastal turquoise -> cerulean -> deep atmospheric navy
-          vec3 shallowCol = vec3(0.14, 0.46, 0.58);
-          vec3 midCol = vec3(0.07, 0.30, 0.52);
+          // Beer-Lambert optical water coloration with smooth coastal shallow-to-deep transition!
+          vec3 coastalAqua = vec3(0.20, 0.54, 0.62);
+          vec3 shallowCol = mix(vec3(0.14, 0.46, 0.58), coastalAqua, coastGrad * 0.85);
+          vec3 midCol = mix(vec3(0.07, 0.30, 0.52), vec3(0.11, 0.40, 0.56), coastGrad * 0.55);
           vec3 deepCol = vec3(0.03, 0.13, 0.28);
-          vec3 bodyCol = mix(shallowCol, midCol, smoothstep(0.0, 1.4, subDepth));
-          bodyCol = mix(bodyCol, deepCol, smoothstep(1.2, 6.0, subDepth));
+          float effectiveDepth = subDepth * mix(1.0, 0.48, coastGrad);
+          vec3 bodyCol = mix(shallowCol, midCol, smoothstep(0.0, 1.6, effectiveDepth));
+          bodyCol = mix(bodyCol, deepCol, smoothstep(1.4, 5.8, effectiveDepth));
 
-          // Subtle underwater sunlight caustic shimmer near the top 2 cells
+          // Subtle underwater sunlight caustic shimmer near the top 2 cells & shallows
           float caustic = 0.0;
-          if (subDepth < 2.4 && surfLitW > 0.05) {
+          if (subDepth < 2.6 && surfLitW > 0.05) {
             float cn = texture(noiseTex, vec2(fragCoord.x * 0.22 - tAnim * 0.004, subDepth * 0.35 + tAnim * 0.002)).r;
-            caustic = smoothstep(0.55, 0.92, cn) * (1.0 - smoothstep(0.0, 2.4, subDepth)) * clamp(surfLitW, 0.0, 1.2) * 0.20 * lodHigh;
+            caustic = smoothstep(0.54, 0.92, cn) * (1.0 - smoothstep(0.0, 2.6, subDepth)) * clamp(surfLitW, 0.0, 1.2) * (0.18 + 0.14 * coastGrad) * lodHigh;
             bodyCol += vec3(0.12, 0.28, 0.36) * caustic;
           }
 
           // Sky, cloud & sunlight Fresnel reflection near the surface meniscus (restrained, natural, zero plastic gloss)
-          float surfBand = 1.0 - smoothstep(0.0, 0.32, subDepth);
+          float surfBand = 1.0 - smoothstep(0.0, 0.30, subDepth);
           vec3 skyReflCol = mix(vec3(0.18, 0.30, 0.46), vec3(0.56, 0.72, 0.88), clamp(surfLitW * 0.85, 0.0, 1.0));
           float cloudAbove = clamp(waterAirW[CLOUD] * 0.65, 0.0, 1.0);
           skyReflCol = mix(skyReflCol, vec3(0.72, 0.78, 0.86), cloudAbove * 0.55);
-          float rippleGlint = 0.5 + 0.5 * sin(fragCoord.x * 11.5 - tAnim * (0.09 + hydroVel * 0.18) + waveSignalR * 18.0);
-          float fresnel = surfBand * (0.28 + 0.24 * rippleGlint * lodHigh);
+          float rippleGlint = 0.5 + 0.5 * sin(fragCoord.x * 9.5 - tAnim * (0.08 + hydroVel * 0.16) + waveSignalR * 15.0);
+          float fresnel = surfBand * (0.26 + 0.20 * rippleGlint * lodHigh);
           bodyCol = mix(bodyCol, skyReflCol, fresnel);
 
-          // Shoreline coastal foam & wind/rain crests
-          bool adjLeftLand = (wallXmY0[DISTANCE] == 0 && wallXmY0[TYPE] != WALLTYPE_WATER);
-          bool adjRightLand = (wallXpY0[DISTANCE] == 0 && wallXpY0[TYPE] != WALLTYPE_WATER);
+          // Soft feathered shoreline coastal foam & wind/rain crests
           float shoreDist = min(adjLeftLand ? localX : 1.0, adjRightLand ? (1.0 - localX) : 1.0);
-          float shoreFoam = (1.0 - smoothstep(0.0, 0.38, shoreDist)) * surfBand * (0.35 + 0.55 * hydroTurb + 0.25 * clamp(abs(windSpeed) * 0.5, 0.0, 1.0));
-          float rainRippleFlash = smoothstep(0.006, 0.12, rainAboveW) * surfBand * smoothstep(0.45, 0.92, sin(fragCoord.x * 19.0 + tAnim * 0.32) * 0.5 + 0.5) * 0.32 * lodHigh;
-          float foamAmt = clamp(shoreFoam + hydroTurb * surfBand * 0.38 + rainRippleFlash, 0.0, 0.82);
-          bodyCol = mix(bodyCol, vec3(0.84, 0.92, 0.97), foamAmt * 0.78);
-          onLight += vec3(0.72, 0.84, 0.96) * (surfBand * (0.05 + 0.14 * clamp(surfLitW, 0.0, 1.2) * pow(max(cos(sunAngle), 0.18), 1.3)) + foamAmt * 0.08);
+          float shoreFoam = (1.0 - smoothstep(0.0, 0.52, shoreDist)) * surfBand * (0.30 + 0.45 * hydroTurb + 0.22 * clamp(abs(windSpeed) * 0.5, 0.0, 1.0));
+          float rainRippleFlash = smoothstep(0.006, 0.12, rainAboveW) * surfBand * smoothstep(0.45, 0.92, sin(fragCoord.x * 19.0 + tAnim * 0.32) * 0.5 + 0.5) * 0.30 * lodHigh;
+          float foamAmt = clamp(shoreFoam + hydroTurb * surfBand * 0.34 + rainRippleFlash, 0.0, 0.78);
+          bodyCol = mix(bodyCol, vec3(0.86, 0.93, 0.97), foamAmt * 0.74);
+          onLight += vec3(0.72, 0.84, 0.96) * (surfBand * (0.04 + 0.13 * clamp(surfLitW, 0.0, 1.2) * pow(max(cos(sunAngle), 0.18), 1.3)) + foamAmt * 0.07);
 
-          // Refracted underwater coastal beach/seabed slopes (45 deg) seen through translucent shallow water!
+          // Smooth curved submerged sandy beach bank seen through translucent coastal shallows (eliminates hard vertical shore cliff!)
           ivec4 wallX0YmW = texture(wallTex, wrapSimUv(texCoordX0Ym));
-          float refractOff = sin(fragCoord.x * 5.0 + tAnim * 0.05) * 0.035 * lodHigh;
-          bool hitLeftBed = (adjLeftLand && (fragCoord.y < 1.0 || wallX0YmW[TYPE] != WALLTYPE_WATER) && (localX + localY + refractOff < 1.0));
-          bool hitRightBed = (adjRightLand && (fragCoord.y < 1.0 || wallX0YmW[TYPE] != WALLTYPE_WATER) && (localY - localX + refractOff < 0.0));
+          float refractOff = sin(fragCoord.x * 5.0 + tAnim * 0.05) * 0.025 * lodHigh;
+          float bankSlope = 1.0 - smoothstep(0.0, 1.65, shoreDistCols);
+          bool nearShallowBank = (adjLeftLand || adjRightLand) && (fragCoord.y < 1.0 || wallX0YmW[TYPE] != WALLTYPE_WATER);
+          bool hitLeftBed = (adjLeftLand && (fragCoord.y < 1.0 || wallX0YmW[TYPE] != WALLTYPE_WATER) && (localX + localY * 0.85 + refractOff < 1.05));
+          bool hitRightBed = (adjRightLand && (fragCoord.y < 1.0 || wallX0YmW[TYPE] != WALLTYPE_WATER) && ((1.0 - localX) + localY * 0.85 + refractOff < 1.05));
           if (hitLeftBed || hitRightBed) {
             water = texture(waterTex, bndUv);
             vec3 bedCol = getWallColor(float(-wall[VERT_DISTANCE]) - localY);
-            // Sandy coastal bed gently darkened & tinted by shallow overlying water
-            float waterAbsorb = 1.0 - exp(-subDepth * 0.85);
-            bodyCol = mix(bedCol * 0.76, bodyCol, clamp(waterAbsorb * 0.78 + 0.18, 0.0, 0.95));
+            // Smooth warm sandy-bed blend tinted cleanly by shallow overlying turquoise water
+            vec3 sandyTint = mix(bedCol, vec3(0.62, 0.56, 0.44), 0.35);
+            float waterAbsorb = 1.0 - exp(-subDepth * 0.95);
+            float shoreFade = clamp((hitLeftBed ? (1.0 - smoothstep(0.0, 1.05, localX + localY * 0.85)) : (1.0 - smoothstep(0.0, 1.05, (1.0 - localX) + localY * 0.85))) * 1.45, 0.0, 1.0);
+            bodyCol = mix(bodyCol, mix(sandyTint * 0.82, bodyCol, clamp(waterAbsorb * 0.72 + 0.16, 0.0, 0.92)), shoreFade);
             shadowLight = minShadowLight;
+          } else if (nearShallowBank) {
+            // Subtle warm shallow-water sand bounce right next to the beach
+            bodyCol = mix(bodyCol, vec3(0.26, 0.54, 0.58), bankSlope * 0.25 * (1.0 - smoothstep(0.0, 2.0, subDepth)));
           }
 
           // Anti-aliased surface edge transition into overlying air
@@ -1297,6 +1329,9 @@ void main()
         bool isSeaL = (wSurfL[TYPE] == WALLTYPE_WATER);
         bool isSeaR = (wSurfR[TYPE] == WALLTYPE_WATER);
 
+        // WALLTYPE_WATER owns calm/normal sea surfaces up to bed + 1.0 cleanly (zero double-render seam or upward beach jump!)
+        bool seaOwnedByBase = isSeaC && (hC_raw <= (1.0 - HYDRO_SEA_BASE) + 0.008);
+
         // Free-surface world Y elevations for each adjacent column
         float bedC_top = float(bedIC) + (isSeaC ? HYDRO_SEA_BASE : 1.0);
         float bedL_top = float(bedIL) + (isSeaL ? HYDRO_SEA_BASE : 1.0);
@@ -1311,11 +1346,13 @@ void main()
           ? (floor(fragCoord.y) + smoothH)
           : (float(bedIC) + 1.0);
 
-        // Continuity gates: never interpolate depth or water level across sheer vertical cliff jumps (> 2 cells)
-        float connL = 1.0 - smoothstep(1.1, 2.5, abs(bedL_top - bedC_top));
-        float connR = 1.0 - smoothstep(1.1, 2.5, abs(bedR_top - bedC_top));
-        float surfContL = (1.0 - smoothstep(0.75, 2.0, abs(etaL - etaC))) * (1.0 - smoothstep(1.4, 3.0, abs(bedL_top - bedC_top)));
-        float surfContR = (1.0 - smoothstep(0.75, 2.0, abs(etaR - etaC))) * (1.0 - smoothstep(1.4, 3.0, abs(bedR_top - bedC_top)));
+        // Continuity gates: never interpolate across sheer cliffs (> 2 cells) OR cross-type sea/land shorelines unless truly flooded together!
+        bool sameLevelL = (isSeaL == isSeaC) || (abs(etaL - etaC) < 0.22 && abs(bedL_top - bedC_top) < 0.55);
+        bool sameLevelR = (isSeaR == isSeaC) || (abs(etaR - etaC) < 0.22 && abs(bedR_top - bedC_top) < 0.55);
+        float connL = sameLevelL ? (1.0 - smoothstep(1.1, 2.5, abs(bedL_top - bedC_top))) : 0.0;
+        float connR = sameLevelR ? (1.0 - smoothstep(1.1, 2.5, abs(bedR_top - bedC_top))) : 0.0;
+        float surfContL = sameLevelL ? ((1.0 - smoothstep(0.65, 1.8, abs(etaL - etaC))) * (1.0 - smoothstep(1.2, 2.6, abs(bedL_top - bedC_top)))) : 0.0;
+        float surfContR = sameLevelR ? ((1.0 - smoothstep(0.65, 1.8, abs(etaR - etaC))) * (1.0 - smoothstep(1.2, 2.6, abs(bedR_top - bedC_top)))) : 0.0;
 
         float hL_eff = mix(hC_raw, hL_raw, connL);
         float hR_eff = mix(hC_raw, hR_raw, connR);
@@ -1325,7 +1362,7 @@ void main()
         float turbInterp = clamp((tH < 0.5) ? mix(mix(hyC[HYDRO_TURB], hyL[HYDRO_TURB], connL), hyC[HYDRO_TURB], tH + 0.5)
                                             : mix(hyC[HYDRO_TURB], mix(hyC[HYDRO_TURB], hyR[HYDRO_TURB], connR), tH - 0.5), 0.0, 1.0);
 
-        // Only interpolate flat free-surface with connected wet neighbors so cliff tops or dry hills never pull the waterline upward
+        // Only interpolate flat free-surface with connected same-type wet neighbors so dry hills/beaches never pull the waterline upward
         float wWetL = smoothstep(0.002, 0.025, hL_raw) * surfContL;
         float wWetR = smoothstep(0.002, 0.025, hR_raw) * surfContR;
         float etaTargetL = mix(etaC, etaL, wWetL);
@@ -1338,19 +1375,19 @@ void main()
         bool isRunwayC = (wSurfC[TYPE] == WALLTYPE_RUNWAY);
         bool isCoastalC = !isSeaC && (isSeaL || isSeaR);
 
-        // Seamless blend: flat horizontal surface in filled depressions/valleys/lakes, contour-hugging stream/waterfall on steep mountain slopes
-        float poolRegime = isSeaC ? 1.0 : clamp(smoothstep(0.05, 0.30, hInterp) * (1.0 - smoothstep(0.45, 1.35, slopeMag) * 0.65), 0.0, 1.0);
+        // Smooth blend: flat horizontal surface in filled depressions/valleys/lakes, thin feathered film on gentle slopes
+        float poolRegime = isSeaC ? 1.0 : clamp(smoothstep(0.015, 0.22, hInterp) * (1.0 - smoothstep(0.45, 1.35, slopeMag) * 0.65), 0.0, 1.0);
         float slopedTopY = groundWorldY + hInterp;
-        float waterTopWorldY = (hC_raw > 0.0025 || (connL * hL_raw + connR * hR_raw) > 0.0025)
+        float waterTopWorldY = (!seaOwnedByBase && (hC_raw > 0.0025 || (connL * hL_raw + connR * hR_raw) > 0.0025))
           ? mix(slopedTopY, max(etaInterp, groundWorldY), poolRegime)
           : groundWorldY;
 
-        // Exact lake-to-bank shoreline lap: when an adjacent filled basin's horizontal surface intersects this sloping bank column, meet the curved terrain cleanly with zero notch
-        if (!isSeaC && hC_raw < 0.02) {
-          if (hL_raw > 0.025 && etaL > groundWorldY && etaL <= bedC_top + 0.65) {
+        // Exact basin-to-bank shoreline lap: ONLY for rising LAND basins meeting a gently sloping bank (never pull calm sea water upward onto dry beaches!)
+        if (!isSeaC && !isCoastalC && hC_raw < 0.02) {
+          if (!isSeaL && hL_raw > 0.03 && abs(bedL_top - bedC_top) < 1.2 && etaL > groundWorldY && etaL <= groundWorldY + 0.55) {
             waterTopWorldY = max(waterTopWorldY, etaL);
           }
-          if (hR_raw > 0.025 && etaR > groundWorldY && etaR <= bedC_top + 0.65) {
+          if (!isSeaR && hR_raw > 0.03 && abs(bedR_top - bedC_top) < 1.2 && etaR > groundWorldY && etaR <= groundWorldY + 0.55) {
             waterTopWorldY = max(waterTopWorldY, etaR);
           }
         }
@@ -1443,10 +1480,11 @@ void main()
             float foamMix = clamp(waterfallStreaks * 0.85 + rainRingFoam, 0.0, 0.88);
             waterBodyCol = mix(waterBodyCol, vec3(0.86, 0.93, 0.98), foamMix);
 
-            // Beer-Lambert depth-dependent transparency (crystal-clear shallow puddles -> deeper translucent basins)
-            float opticalDepth = localWaterDepth * 1.45 + subDepth * 1.25;
-            float baseTransp = clamp(1.0 - exp(-opticalDepth * 1.95), 0.26, 0.94);
-            float finalWaterAlpha = clamp(wRegionMask * max(baseTransp, foamMix * 0.82), 0.0, 0.96);
+            // Beer-Lambert depth-dependent transparency (delicate crystal-clear thin films -> deeper translucent pools)
+            float opticalDepth = localWaterDepth * 1.35 + subDepth * 1.15;
+            float thinFeather = smoothstep(0.0, 0.045, localWaterDepth);
+            float baseTransp = clamp(1.0 - exp(-opticalDepth * 1.65), 0.06, 0.92) * thinFeather;
+            float finalWaterAlpha = clamp(wRegionMask * max(baseTransp, foamMix * 0.72 * thinFeather), 0.0, 0.95);
 
             // Subtle underwater refraction darkening of submerged terrain/air color beneath clear shallows
             vec3 underCol = color * mix(1.0, 0.72, wRegionMask * (1.0 - baseTransp * 0.65));
