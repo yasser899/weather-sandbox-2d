@@ -14,7 +14,7 @@
     <script type="text/javascript" src="libraries/pako.min.js"></script>
     <script type="text/javascript" src="libraries/chart.js"></script>
     <script type="text/javascript" src="libraries/chartjs-adapter-date-fns.js"></script>
-    <script type="text/javascript" src="app.js?v=physupg34"></script>
+    <script type="text/javascript" src="app.js?v=physupg35"></script>
     <link rel="shortcut icon" type="image/x-icon" href="favicon.ico">
     <style>
         :root {
@@ -1442,6 +1442,87 @@
             opacity: 0 !important;
             pointer-events: none !important;
         }
+
+        /* === WCS2D Unified Hand-Drawn Scientific Line-Art Icon System === */
+        .wcs-ico {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            vertical-align: -3px;
+            fill: none;
+            stroke: currentColor;
+            stroke-width: 1.45;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            pointer-events: none;
+            overflow: visible;
+        }
+        .dock-btn .wcs-ico {
+            width: 17px;
+            height: 17px;
+            vertical-align: middle;
+        }
+        .dock-btn:not(.icon-only) .wcs-ico,
+        .hud-chip .wcs-ico,
+        .hud-btn .wcs-ico,
+        #setupStartBtn .wcs-ico {
+            margin-right: 5px;
+        }
+        .hud-chip {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+        }
+        .hud-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1px;
+        }
+        .dock-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+        }
+        #mobileHudToggle {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+        }
+        #mobileHudToggle .wcs-ico {
+            width: 13px;
+            height: 13px;
+            vertical-align: middle;
+        }
+        .speed-btn .wcs-ico {
+            width: 13px;
+            height: 13px;
+            vertical-align: middle;
+        }
+        .drawer-close .wcs-ico {
+            width: 14px;
+            height: 14px;
+            vertical-align: middle;
+        }
+        #setupStartBtn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+        }
+        .wcs-key-ico {
+            width: 12px;
+            height: 12px;
+            vertical-align: -2px;
+            margin: 0 1px;
+        }
+        .wcs-lbl {
+            line-height: 1;
+        }
     </style>
 </head>
 
@@ -1455,6 +1536,386 @@
                 <feGaussianBlur in="refracted" stdDeviation="1.0" result="frosted" />
                 <feColorMatrix in="frosted" type="saturate" values="1.25" />
             </filter>
+        </defs>
+    </svg>
+
+    <!-- WCS2D Bespoke Hand-Drawn Scientific Line-Art Icon Sprite Sheet -->
+    <svg id="wcsIconSprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"
+         style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none;">
+        <defs>
+            <!-- === Transport, Dock & System === -->
+            <symbol id="wi-play" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" opacity="0.28" stroke-width="0.9" stroke-dasharray="2.5 2"/>
+                <path d="M8.5 6.4L18.2 12L8.5 17.6Z" fill="currentColor" fill-opacity="0.16"/>
+                <path d="M10.4 9.5L14.6 12L10.4 14.5" stroke-width="0.85" opacity="0.65"/>
+            </symbol>
+            <symbol id="wi-pause" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="9" opacity="0.28" stroke-width="0.9" stroke-dasharray="2.5 2"/>
+                <rect x="7.8" y="6.8" width="3.1" height="10.4" rx="0.9" fill="currentColor" fill-opacity="0.16"/>
+                <rect x="13.1" y="6.8" width="3.1" height="10.4" rx="0.9" fill="currentColor" fill-opacity="0.16"/>
+            </symbol>
+            <symbol id="wi-minus" viewBox="0 0 24 24">
+                <path d="M5.5 12H18.5" stroke-width="1.8"/>
+                <path d="M7.5 15.2H16.5" stroke-width="0.8" opacity="0.4"/>
+            </symbol>
+            <symbol id="wi-plus" viewBox="0 0 24 24">
+                <path d="M5.5 12H18.5M12 5.5V18.5" stroke-width="1.8"/>
+                <circle cx="12" cy="12" r="7.5" stroke-width="0.75" opacity="0.28"/>
+            </symbol>
+            <symbol id="wi-close" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="8.2" stroke-width="0.8" opacity="0.35" stroke-dasharray="2 2"/>
+                <path d="M7.6 7.6L16.4 16.4M16.4 7.6L7.6 16.4" stroke-width="1.6"/>
+            </symbol>
+            <symbol id="wi-restart" viewBox="0 0 24 24">
+                <path d="M5.2 12A6.8 6.8 0 1 1 7.4 17"/>
+                <path d="M5.2 6.8V12.2H10.6"/>
+                <circle cx="12" cy="12" r="1.1" fill="currentColor"/>
+                <path d="M12 3.2V5M20.8 12H19M12 20.8V19" stroke-width="0.8" opacity="0.45"/>
+            </symbol>
+            <symbol id="wi-home" viewBox="0 0 24 24">
+                <path d="M3.8 11.2L12 4.4L20.2 11.2"/>
+                <path d="M6.4 9.5V19H17.6V9.5"/>
+                <path d="M10.1 19V13.8H13.9V19"/>
+                <path d="M12 4.4V2.6M9.8 11.2H14.2" stroke-width="0.85" opacity="0.55"/>
+            </symbol>
+            <symbol id="wi-settings" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="3.4"/>
+                <circle cx="12" cy="12" r="6.4" stroke-dasharray="1.8 2.2" stroke-width="0.95" opacity="0.65"/>
+                <path d="M12 2.8V5.6M12 18.4V21.2M2.8 12H5.6M18.4 12H21.2M5.5 5.5L7.5 7.5M16.5 16.5L18.5 18.5M18.5 5.5L16.5 7.5M7.5 16.5L5.5 18.5"/>
+            </symbol>
+            <symbol id="wi-hide" viewBox="0 0 24 24">
+                <path d="M5.5 9.2L12 15.6L18.5 9.2" stroke-width="1.6"/>
+                <path d="M7.5 18.4H16.5" stroke-width="0.95" opacity="0.6"/>
+            </symbol>
+            <symbol id="wi-up" viewBox="0 0 24 24">
+                <path d="M5.5 14.8L12 8.4L18.5 14.8" stroke-width="1.6"/>
+                <path d="M7.5 18.2H16.5" stroke-width="0.9" opacity="0.55"/>
+            </symbol>
+            <symbol id="wi-arrow-l" viewBox="0 0 24 24">
+                <path d="M15.2 6.2L8.8 12L15.2 17.8" stroke-width="1.7"/>
+            </symbol>
+            <symbol id="wi-arrow-r" viewBox="0 0 24 24">
+                <path d="M8.8 6.2L15.2 12L8.8 17.8" stroke-width="1.7"/>
+            </symbol>
+            <symbol id="wi-arrow-u" viewBox="0 0 24 24">
+                <path d="M6.2 15.2L12 8.8L17.8 15.2" stroke-width="1.7"/>
+            </symbol>
+            <symbol id="wi-arrow-d" viewBox="0 0 24 24">
+                <path d="M6.2 8.8L12 15.2L17.8 8.8" stroke-width="1.7"/>
+            </symbol>
+            <symbol id="wi-invert" viewBox="0 0 24 24">
+                <path d="M4.5 12H11M7.75 8.75V15.25" stroke-width="1.5"/>
+                <path d="M13 12H19.5" stroke-width="1.5"/>
+                <path d="M12 4V20" stroke-width="0.85" stroke-dasharray="2 2" opacity="0.5"/>
+                <path d="M6.2 18.2H17.8" stroke-width="0.85" opacity="0.45"/>
+            </symbol>
+            <symbol id="wi-fullwidth" viewBox="0 0 24 24">
+                <path d="M3.2 4.8V19.2M20.8 4.8V19.2" stroke-width="1.1" opacity="0.6"/>
+                <path d="M6.2 12H17.8"/>
+                <path d="M9 9.2L6.2 12L9 14.8M15 9.2L17.8 12L15 14.8"/>
+            </symbol>
+            <symbol id="wi-view" viewBox="0 0 24 24">
+                <path d="M2.8 12.2C5.4 7.6 8.5 5.6 12 5.6C15.5 5.6 18.6 7.6 21.2 12.2C18.6 16.8 15.5 18.8 12 18.8C8.5 18.8 5.4 16.8 2.8 12.2Z"/>
+                <circle cx="12" cy="12.2" r="3.2" fill="currentColor" fill-opacity="0.14"/>
+                <circle cx="12" cy="12.2" r="1.1" fill="currentColor"/>
+                <path d="M12 3.2V4.6M12 19.8V21.2" stroke-width="0.8" opacity="0.5"/>
+            </symbol>
+
+            <!-- === Navigation & Atmosphere Tools === -->
+            <symbol id="wi-pan" viewBox="0 0 24 24">
+                <path d="M12 3.5V20.5M3.5 12H20.5" stroke-width="1.2"/>
+                <path d="M9.6 5.9L12 3.5L14.4 5.9M9.6 18.1L12 20.5L14.4 18.1M5.9 9.6L3.5 12L5.9 14.4M18.1 9.6L20.5 12L18.1 14.4"/>
+                <circle cx="12" cy="12" r="2.2" fill="currentColor" fill-opacity="0.18"/>
+            </symbol>
+            <symbol id="wi-heat" viewBox="0 0 24 24">
+                <path d="M10.2 13.8V5.6A1.8 1.8 0 0 1 13.8 5.6V13.8A3.6 3.6 0 1 1 10.2 13.8Z" fill="currentColor" fill-opacity="0.12"/>
+                <path d="M12 9.4V15.4" stroke-width="1.3"/>
+                <circle cx="12" cy="16.8" r="1.6" fill="currentColor"/>
+                <path d="M15.8 6.8H17.6M15.8 9.4H17.2M15.8 12H17.6" stroke-width="0.9" opacity="0.72"/>
+                <path d="M6.2 7.2C5.2 8.2 7 9.4 6 10.4M6.2 11.4C5.2 12.4 7 13.6 6 14.6" stroke-width="0.9" opacity="0.65"/>
+            </symbol>
+            <symbol id="wi-cool" viewBox="0 0 24 24">
+                <path d="M12 3.2V20.8M4.4 7.6L19.6 16.4M19.6 7.6L4.4 16.4"/>
+                <path d="M9.8 5.4L12 7.2L14.2 5.4M9.8 18.6L12 16.8L14.2 18.6" stroke-width="0.95"/>
+                <path d="M5.4 10.8L7.6 9.8L7.2 7.4M18.6 13.2L16.4 14.2L16.8 16.6" stroke-width="0.9"/>
+                <path d="M18.6 10.8L16.4 9.8L16.8 7.4M5.4 13.2L7.6 14.2L7.2 16.6" stroke-width="0.9"/>
+                <circle cx="12" cy="12" r="2.1" fill="currentColor" fill-opacity="0.16"/>
+            </symbol>
+            <symbol id="wi-cloud" viewBox="0 0 24 24">
+                <path d="M6.6 17.4H17.8A3.6 3.6 0 0 0 18.3 10.3A5.2 5.2 0 0 0 8.5 8.8A3.9 3.9 0 0 0 6.6 17.4Z" fill="currentColor" fill-opacity="0.12"/>
+                <path d="M8.8 14.8C10.2 13.6 12.4 13.6 14 14.8" stroke-width="0.85" opacity="0.58"/>
+                <path d="M11.6 11.4C12.8 10 14.8 9.8 16.2 11" stroke-width="0.85" opacity="0.58"/>
+            </symbol>
+            <symbol id="wi-clear-cloud" viewBox="0 0 24 24">
+                <circle cx="15.8" cy="7.8" r="2.6" fill="currentColor" fill-opacity="0.16"/>
+                <path d="M15.8 3.2V4.3M20.4 7.8H19.3M19 4.6L18.2 5.4M12.6 4.6L13.4 5.4" stroke-width="0.95"/>
+                <path d="M5.2 17.8H14.8A2.8 2.8 0 0 0 15.1 12.3A4 4 0 0 0 7.6 11.2A3 3 0 0 0 5.2 17.8Z" fill="currentColor" fill-opacity="0.10"/>
+                <path d="M4.2 19.8L19.6 4.4" stroke-width="0.9" stroke-dasharray="2.4 2.2" opacity="0.62"/>
+            </symbol>
+            <symbol id="wi-vapor" viewBox="0 0 24 24">
+                <path d="M12 4.2C9.2 8.2 6.8 11.1 6.8 14.2A5.2 5.2 0 0 0 17.2 14.2C17.2 11.1 14.8 8.2 12 4.2Z" fill="currentColor" fill-opacity="0.14"/>
+                <path d="M9.6 14.4A2.5 2.5 0 0 0 12 16.8" stroke-width="0.9" opacity="0.72"/>
+                <path d="M4.6 19.2C6.4 17.8 8.4 20.4 10.2 19M13.8 19C15.6 17.8 17.6 20.4 19.4 19" stroke-width="0.85" opacity="0.52"/>
+            </symbol>
+            <symbol id="wi-wind" viewBox="0 0 24 24">
+                <path d="M3.2 8.4H14.4A2.3 2.3 0 1 0 12.2 5.8"/>
+                <path d="M3.2 12.4H18.4A2.3 2.3 0 1 1 16.4 15.6"/>
+                <path d="M3.2 16.4H11.4A2.1 2.1 0 1 1 9.6 19.4"/>
+                <path d="M5.4 5.8H9.2" stroke-width="0.85" opacity="0.5"/>
+            </symbol>
+            <symbol id="wi-smoke" viewBox="0 0 24 24">
+                <path d="M8.2 19.2H15.8M9.4 19.2V16.6H14.6V19.2"/>
+                <path d="M12 16.4C10.2 14.6 14.2 13.4 11.4 11.2C8.8 9.2 14.4 8.2 13.8 5.2" stroke-width="1.35"/>
+                <path d="M14.2 14.8C15.6 13.2 16.4 11.8 15.4 10.2C14.6 8.8 16.8 7.6 17.2 5.8" stroke-width="0.9" opacity="0.62"/>
+                <path d="M9.6 13.4C7.8 12.2 7.4 10.6 8.4 9.2" stroke-width="0.85" opacity="0.52"/>
+            </symbol>
+            <symbol id="wi-station" viewBox="0 0 24 24">
+                <path d="M12 12.2V20.8M8.8 20.8H15.2"/>
+                <path d="M12 12.2L9.2 20.2M12 12.2L14.8 20.2" stroke-width="0.9" opacity="0.68"/>
+                <circle cx="12" cy="10.2" r="2.1" fill="currentColor" fill-opacity="0.22"/>
+                <path d="M7.6 6.8A6.2 6.2 0 0 0 7.6 13.6M16.4 6.8A6.2 6.2 0 0 1 16.4 13.6" stroke-width="1.05"/>
+                <path d="M5.2 4.6A9.4 9.4 0 0 0 5.2 15.8M18.8 4.6A9.4 9.4 0 0 1 18.8 15.8" stroke-width="0.8" opacity="0.52"/>
+            </symbol>
+            <symbol id="wi-del-probe" viewBox="0 0 24 24">
+                <path d="M10.2 12V20M7.4 20H13" opacity="0.72"/>
+                <circle cx="10.2" cy="9.6" r="1.9" fill="currentColor" fill-opacity="0.16"/>
+                <path d="M5.6 6.2A6.2 6.2 0 0 0 5.6 13" stroke-width="0.95" opacity="0.6"/>
+                <path d="M14.8 6.4L20.4 12M20.4 6.4L14.8 12" stroke-width="1.5"/>
+            </symbol>
+
+            <!-- === Terrain & Surface Tools === -->
+            <symbol id="wi-land" viewBox="0 0 24 24">
+                <path d="M2.8 18.8L8.8 8.2L12.8 13.8L15.6 9.8L21.2 18.8Z" fill="currentColor" fill-opacity="0.12"/>
+                <path d="M8.8 8.2L10.4 18.8M15.6 9.8L17.2 18.8" stroke-width="0.8" opacity="0.48"/>
+                <path d="M6.8 12L8.8 11.2L10.6 12.2" stroke-width="0.85" opacity="0.68"/>
+            </symbol>
+            <symbol id="wi-lower-land" viewBox="0 0 24 24">
+                <path d="M2.8 18.8L7.8 11.8L12 16.4L16.2 11.8L21.2 18.8Z" fill="currentColor" fill-opacity="0.10"/>
+                <path d="M12 4.2V11.8M9.2 9.2L12 12L14.8 9.2" stroke-width="1.35"/>
+                <path d="M6.2 18.8H17.8" stroke-width="0.85" opacity="0.55"/>
+            </symbol>
+            <symbol id="wi-sea" viewBox="0 0 24 24">
+                <path d="M2.8 10.6C5 8.6 7 8.6 9.2 10.6C11.4 12.6 13.4 12.6 15.6 10.6C17.8 8.6 19.6 8.6 21.2 10.6"/>
+                <path d="M2.8 14.8C5 12.8 7 12.8 9.2 14.8C11.4 16.8 13.4 16.8 15.6 14.8C17.8 12.8 19.6 12.8 21.2 14.8" stroke-width="1.2"/>
+                <path d="M4.8 18.6C6.8 17.2 8.8 17.2 10.8 18.6C12.8 20 14.8 20 16.8 18.6" stroke-width="0.85" opacity="0.6"/>
+            </symbol>
+            <symbol id="wi-fire" viewBox="0 0 24 24">
+                <path d="M12 3.2C14.8 7.2 18.2 9.8 18.2 14.2A6.2 6.2 0 0 1 5.8 14.2C5.8 11.2 7.4 9.2 8.8 7.8C8.8 9.8 9.8 10.4 10.2 10.4C10.2 7.6 11 5.2 12 3.2Z" fill="currentColor" fill-opacity="0.14"/>
+                <path d="M12 11.2C13.6 13.2 14.6 14.4 14.6 16A2.6 2.6 0 0 1 9.4 16C9.4 14.4 10.6 13.2 12 11.2Z" stroke-width="0.95"/>
+            </symbol>
+            <symbol id="wi-moist" viewBox="0 0 24 24">
+                <path d="M4 18.8H20" stroke-width="1.1" opacity="0.68"/>
+                <path d="M12 18.8V9.2"/>
+                <path d="M12 13.2C8.4 13.2 6.4 10.8 6.4 7.4C9.6 7.4 12 9.4 12 13.2Z" fill="currentColor" fill-opacity="0.14"/>
+                <path d="M12 11.4C15.4 11.4 17.6 9.2 17.6 5.8C14.4 5.8 12 7.8 12 11.4Z" fill="currentColor" fill-opacity="0.14"/>
+                <circle cx="7.4" cy="17.2" r="0.8" fill="currentColor" opacity="0.65"/>
+                <circle cx="16.4" cy="17.2" r="0.8" fill="currentColor" opacity="0.65"/>
+            </symbol>
+            <symbol id="wi-trees" viewBox="0 0 24 24">
+                <path d="M12 3.2L6.8 10.6H9.6L5.8 16H18.2L14.4 10.6H17.2Z" fill="currentColor" fill-opacity="0.13"/>
+                <path d="M12 16V20.8M8.8 20.8H15.2"/>
+                <path d="M12 6.8V15.4" stroke-width="0.8" opacity="0.45"/>
+            </symbol>
+            <symbol id="wi-snow" viewBox="0 0 24 24">
+                <path d="M3.2 18.4C6.6 15.2 9.6 16.4 12.2 14.2C14.8 12 17.6 13.4 20.8 15.6V19.6H3.2Z" fill="currentColor" fill-opacity="0.18"/>
+                <path d="M12 4V11.2M8.9 5.8L15.1 9.4M15.1 5.8L8.9 9.4" stroke-width="1.1"/>
+                <circle cx="6.2" cy="8.2" r="0.8" fill="currentColor"/>
+                <circle cx="17.8" cy="7.4" r="0.8" fill="currentColor"/>
+                <circle cx="7.4" cy="12" r="0.7" fill="currentColor" opacity="0.7"/>
+            </symbol>
+            <symbol id="wi-clear-snow" viewBox="0 0 24 24">
+                <circle cx="12" cy="9.2" r="3.4" fill="currentColor" fill-opacity="0.15"/>
+                <path d="M12 3.2V4.6M6 9.2H4.6M19.4 9.2H18M7.6 4.8L8.6 5.8M16.4 4.8L15.4 5.8" stroke-width="1"/>
+                <path d="M4.2 18.4C7.2 15.6 10.2 16.6 12.8 15.2C15.2 14 17.6 15.2 19.8 17.4" stroke-width="1.1"/>
+                <path d="M6.4 20.4H17.6" stroke-width="0.85" stroke-dasharray="2.2 2" opacity="0.6"/>
+            </symbol>
+            <symbol id="wi-urban" viewBox="0 0 24 24">
+                <path d="M3.2 20H20.8" stroke-width="1.1" opacity="0.68"/>
+                <path d="M4.8 20V11.2H9.6V20M9.6 20V5.2H15.2V20M15.2 20V9.6H19.4V20" fill="currentColor" fill-opacity="0.11"/>
+                <path d="M11.6 7.8H13.2M11.6 10.8H13.2M11.6 13.8H13.2M6.8 13.8H7.8M6.8 16.6H7.8M16.8 12.4H17.8M16.8 15.4H17.8" stroke-width="0.9"/>
+            </symbol>
+            <symbol id="wi-runway" viewBox="0 0 24 24">
+                <path d="M6.8 20L10.4 4.8H13.6L17.2 20Z" fill="currentColor" fill-opacity="0.12"/>
+                <path d="M12 6.8V9.2M12 11.4V14.2M12 16.6V19.2" stroke-width="1.1"/>
+                <path d="M3.8 12H6.4M17.6 12H20.2" stroke-width="0.85" opacity="0.5"/>
+            </symbol>
+            <symbol id="wi-industry" viewBox="0 0 24 24">
+                <path d="M3.2 20H20.8" stroke-width="1.1" opacity="0.68"/>
+                <path d="M4.6 20V11.8L9.6 14.4V11.8L14.6 14.4V6.4H18.4V20Z" fill="currentColor" fill-opacity="0.12"/>
+                <path d="M16.2 4.6C17.4 3.4 18.8 4.4 20 3.2" stroke-width="0.9" opacity="0.65"/>
+                <path d="M7.2 17H9.4M11.6 17H13.8" stroke-width="0.85" opacity="0.7"/>
+            </symbol>
+
+            <!-- === Scientific Display Modes (17 custom technical icons) === -->
+            <symbol id="wi-d-real" viewBox="0 0 24 24">
+                <rect x="3.2" y="4.8" width="17.6" height="14.4" rx="2.2" fill="currentColor" fill-opacity="0.06"/>
+                <path d="M4.2 16.4L9.2 11.2L13 14.8L16 11.8L19.8 16.4" stroke-width="1.15"/>
+                <path d="M6.8 9.2H12.2A1.8 1.8 0 0 0 12.2 5.8A2.4 2.4 0 0 0 7.9 6.6A1.7 1.7 0 0 0 6.8 9.2Z" stroke-width="0.95"/>
+            </symbol>
+            <symbol id="wi-d-temp" viewBox="0 0 24 24">
+                <path d="M10.4 13.8V5.8A1.6 1.6 0 0 1 13.6 5.8V13.8A3.2 3.2 0 1 1 10.4 13.8Z"/>
+                <circle cx="12" cy="16.4" r="1.4" fill="currentColor"/>
+                <path d="M15.4 7H18M15.4 10H17.2M15.4 13H18M6 10H8.6M6.8 13H8.6" stroke-width="0.85" opacity="0.7"/>
+            </symbol>
+            <symbol id="wi-d-water" viewBox="0 0 24 24">
+                <path d="M12 4C9.5 7.4 7.4 10.4 7.4 13.4A4.6 4.6 0 0 0 16.6 13.4C16.6 10.4 14.5 7.4 12 4Z" fill="currentColor" fill-opacity="0.14"/>
+                <path d="M4.2 19.6H19.8" stroke-width="0.85" opacity="0.55"/>
+                <path d="M9.6 13.4H14.4" stroke-width="0.85" opacity="0.65"/>
+            </symbol>
+            <symbol id="wi-d-humd" viewBox="0 0 24 24">
+                <circle cx="8" cy="8.2" r="2.1"/>
+                <circle cx="16" cy="15.8" r="2.1"/>
+                <path d="M6.4 17.6L17.6 6.4" stroke-width="1.3"/>
+                <path d="M12 19.6A7.6 7.6 0 0 0 19.6 12" stroke-width="0.8" stroke-dasharray="2 2" opacity="0.5"/>
+            </symbol>
+            <symbol id="wi-d-windx" viewBox="0 0 24 24">
+                <path d="M4 8H19M16 5.2L19 8L16 10.8"/>
+                <path d="M20 16H5M8 13.2L5 16L8 18.8" opacity="0.72"/>
+            </symbol>
+            <symbol id="wi-d-windy" viewBox="0 0 24 24">
+                <path d="M8 20V5M5.2 8L8 5L10.8 8"/>
+                <path d="M16 4V19M13.2 16L16 19L18.8 16" opacity="0.72"/>
+            </symbol>
+            <symbol id="wi-d-aq" viewBox="0 0 24 24">
+                <circle cx="8" cy="12" r="1.4" fill="currentColor"/>
+                <circle cx="13.8" cy="7.4" r="1.1" fill="currentColor" opacity="0.72"/>
+                <circle cx="15.8" cy="13.2" r="1.6" fill="currentColor" opacity="0.55"/>
+                <circle cx="11.2" cy="16.8" r="0.95" fill="currentColor" opacity="0.65"/>
+                <circle cx="12" cy="12" r="8.4" stroke-width="0.9" stroke-dasharray="2.4 2" opacity="0.55"/>
+            </symbol>
+            <symbol id="wi-d-irheat" viewBox="0 0 24 24">
+                <path d="M4 18.8H20" stroke-width="1.1"/>
+                <path d="M7.2 15.8C6 13.4 8.6 11.4 7.2 8.8C6 6.8 7.8 5.4 7.2 4.4"/>
+                <path d="M12 15.8C10.8 13.4 13.4 11.4 12 8.8C10.8 6.8 12.6 5.4 12 4.4"/>
+                <path d="M16.8 15.8C15.6 13.4 18.2 11.4 16.8 8.8C15.6 6.8 17.4 5.4 16.8 4.4"/>
+            </symbol>
+            <symbol id="wi-d-irdown" viewBox="0 0 24 24">
+                <path d="M5 5.2H19" stroke-width="0.95" opacity="0.58"/>
+                <path d="M8 7.4C7 9.8 9.2 11.4 8 13.8V18M6.2 16.2L8 18.2L9.8 16.2"/>
+                <path d="M16 7.4C15 9.8 17.2 11.4 16 13.8V18M14.2 16.2L16 18.2L17.8 16.2"/>
+                <path d="M12 7.4V15.4" stroke-width="0.85" stroke-dasharray="2 2" opacity="0.55"/>
+            </symbol>
+            <symbol id="wi-d-irup" viewBox="0 0 24 24">
+                <path d="M5 18.8H19" stroke-width="1.1"/>
+                <path d="M8 16.6C7 14.2 9.2 12.6 8 10.2V6M6.2 7.8L8 5.8L9.8 7.8"/>
+                <path d="M16 16.6C15 14.2 17.2 12.6 16 10.2V6M14.2 7.8L16 5.8L17.8 7.8"/>
+                <path d="M12 16.6V8.6" stroke-width="0.85" stroke-dasharray="2 2" opacity="0.55"/>
+            </symbol>
+            <symbol id="wi-d-pmass" viewBox="0 0 24 24">
+                <path d="M6.8 11.4H17.2A2.6 2.6 0 0 0 17.4 6.2A3.6 3.6 0 0 0 10.6 5.4A2.8 2.8 0 0 0 6.8 11.4Z" fill="currentColor" fill-opacity="0.1"/>
+                <path d="M7.6 14.2L6.6 18.2M12 14.2V19M16.4 14.2L15.4 18.2"/>
+                <circle cx="12" cy="19.6" r="0.9" fill="currentColor"/>
+            </symbol>
+            <symbol id="wi-d-pheat" viewBox="0 0 24 24">
+                <path d="M6.8 11.2H17.2A2.4 2.4 0 0 0 17.4 6.4A3.4 3.4 0 0 0 10.6 5.6A2.6 2.6 0 0 0 6.8 11.2Z" fill="currentColor" fill-opacity="0.1"/>
+                <path d="M8.4 14L7.4 17.6M12 14V18.2"/>
+                <path d="M16.6 13.6C15.6 15.2 17.8 16.4 16.6 18.2" stroke-width="1.15"/>
+                <path d="M19.2 13.6C18.2 15.2 20.4 16.4 19.2 18.2" stroke-width="0.85" opacity="0.6"/>
+            </symbol>
+            <symbol id="wi-d-pvapor" viewBox="0 0 24 24">
+                <path d="M8.8 13.8L7.8 17.4M15.2 13.8L14.2 17.4" stroke-width="1.15"/>
+                <path d="M12 18.4V10.6M9.6 12.6L12 10.2L14.4 12.6" stroke-width="1.2"/>
+                <path d="M6.8 8.2C9.2 6.2 14.8 6.2 17.2 8.2" stroke-width="0.9" stroke-dasharray="2 2" opacity="0.65"/>
+            </symbol>
+            <symbol id="wi-d-raindep" viewBox="0 0 24 24">
+                <path d="M4 18.8H20" stroke-width="1.2"/>
+                <path d="M7.6 6.2L6.6 11M12 5.2L11 10M16.4 6.2L15.4 11"/>
+                <path d="M7.2 18.8V14.4M12 18.8V13M16.8 18.8V15.4" stroke-width="1.6" opacity="0.72"/>
+            </symbol>
+            <symbol id="wi-d-snowdep" viewBox="0 0 24 24">
+                <path d="M3.6 18.8C6.6 15.4 9.8 16.8 12.8 14.2C15.6 12 18 14.2 20.4 16.2V18.8Z" fill="currentColor" fill-opacity="0.22"/>
+                <path d="M9 5.6V10.6M6.8 6.8L11.2 9.4M11.2 6.8L6.8 9.4" stroke-width="0.95"/>
+                <path d="M16 4.8V9.2M14 5.9L18 8.1M18 5.9L14 8.1" stroke-width="0.85" opacity="0.72"/>
+            </symbol>
+            <symbol id="wi-d-soilm" viewBox="0 0 24 24">
+                <path d="M3.6 10.6H20.4" stroke-width="1.2"/>
+                <path d="M4.6 13.8H19.4M5.6 17H18.4" stroke-width="0.85" stroke-dasharray="2.4 2" opacity="0.58"/>
+                <path d="M12 4.8C10.5 6.8 9.6 8 9.6 9.2A2.4 2.4 0 0 0 14.4 9.2C14.4 8 13.5 6.8 12 4.8Z" fill="currentColor" fill-opacity="0.18"/>
+                <circle cx="8.2" cy="15.4" r="0.8" fill="currentColor"/>
+                <circle cx="15.8" cy="15.4" r="0.8" fill="currentColor"/>
+            </symbol>
+            <symbol id="wi-d-curl" viewBox="0 0 24 24">
+                <path d="M12 12.4A1.8 1.8 0 1 1 13.8 10.6A3.6 3.6 0 1 1 10.2 14.2A5.6 5.6 0 1 1 15.8 8.6A7.6 7.6 0 0 1 12 19.6"/>
+                <path d="M14.2 6.2L16.2 8.4L13.6 9.4" stroke-width="1"/>
+            </symbol>
+
+            <!-- === Overlays & Camera === -->
+            <symbol id="wi-graph" viewBox="0 0 24 24">
+                <path d="M4.4 4.4V19.6H19.6"/>
+                <path d="M7.6 18.8C9.8 15.2 10.6 11.4 13.2 8.8C15.2 6.8 17 5.8 18.8 5.2" stroke-width="1.4"/>
+                <path d="M9.6 19.6C11.4 16 14 13 17.6 9.8" stroke-width="0.9" stroke-dasharray="2 2" opacity="0.65"/>
+            </symbol>
+            <symbol id="wi-drops" viewBox="0 0 24 24">
+                <path d="M6.6 10.4H17.6A3.2 3.2 0 0 0 18 4.1A4.4 4.4 0 0 0 9.6 3.2A3.4 3.4 0 0 0 6.6 10.4Z" fill="currentColor" fill-opacity="0.1"/>
+                <path d="M7.8 13.6L6.6 17.6M11.6 13.6L10.4 18.8M15.4 13.6L14.2 17.6M18.2 14L17.4 16.6"/>
+            </symbol>
+            <symbol id="wi-vectors" viewBox="0 0 24 24">
+                <path d="M4.2 7.2L9.8 5.4M8.2 4.6L10.2 5.2L9.2 7.2"/>
+                <path d="M13.6 6.2L19.4 8.2M18 6.4L19.6 8.3L17.4 9.1"/>
+                <path d="M4.6 14.2L10.2 16.8M8.8 14.6L10.4 16.9L8 17.6"/>
+                <path d="M13.8 17.2L19.2 13.2M17 13.2L19.4 13.1L18.6 15.4"/>
+                <circle cx="12" cy="12" r="0.9" fill="currentColor" opacity="0.45"/>
+            </symbol>
+            <symbol id="wi-clear-probes" viewBox="0 0 24 24">
+                <path d="M5.6 7.4H18.4M8.4 7.4L9.2 19.6H14.8L15.6 7.4"/>
+                <path d="M9.6 7.4V4.8H14.4V7.4"/>
+                <path d="M11 10.6V16.6M13 10.6V16.6" stroke-width="0.95" opacity="0.65"/>
+            </symbol>
+            <symbol id="wi-reset-view" viewBox="0 0 24 24">
+                <path d="M4.6 9.4V4.6H9.4M14.6 4.6H19.4V9.4M19.4 14.6V19.4H14.6M9.4 19.4H4.6V14.6"/>
+                <circle cx="12" cy="12" r="2.6" fill="currentColor" fill-opacity="0.16"/>
+                <path d="M12 7.4V9M12 15V16.6M7.4 12H9M15 12H16.6" stroke-width="0.85" opacity="0.65"/>
+            </symbol>
+            <symbol id="wi-fullscreen" viewBox="0 0 24 24">
+                <path d="M4.2 9.4V4.2H9.4M14.6 4.2H19.8V9.4M19.8 14.6V19.8H14.6M9.4 19.8H4.2V14.6"/>
+                <path d="M4.2 4.2L8.8 8.8M19.8 4.2L15.2 8.8M19.8 19.8L15.2 15.2M4.2 19.8L8.8 15.2" stroke-width="1"/>
+            </symbol>
+            <symbol id="wi-glass" viewBox="0 0 24 24">
+                <rect x="4.6" y="4.6" width="14.8" height="14.8" rx="4.2" fill="currentColor" fill-opacity="0.12"/>
+                <path d="M7.8 14.8L14.8 7.8M9.8 16.4L16.4 9.8" stroke-width="0.95" opacity="0.72"/>
+                <circle cx="9.2" cy="9.2" r="1.1" fill="currentColor" opacity="0.6"/>
+            </symbol>
+
+            <!-- === Aviation / Flight Mode Controls === -->
+            <symbol id="wi-plane" viewBox="0 0 24 24">
+                <path d="M12 3.2L13.6 9.8L20.4 13.8V15.6L13.6 13.6V18.2L16 19.8V21L12 19.8L8 21V19.8L10.4 18.2V13.6L3.6 15.6V13.8L10.4 9.8Z" fill="currentColor" fill-opacity="0.14"/>
+                <path d="M12 5.4V18.6" stroke-width="0.8" opacity="0.45"/>
+            </symbol>
+            <symbol id="wi-exit-plane" viewBox="0 0 24 24">
+                <path d="M4.6 4.6H12.2V19.4H4.6Z" stroke-width="1.15" opacity="0.75"/>
+                <path d="M9.6 12H19.4M16.2 8.8L19.4 12L16.2 15.2" stroke-width="1.5"/>
+            </symbol>
+            <symbol id="wi-gear" viewBox="0 0 24 24">
+                <path d="M12 4.2V13.4M7.4 8.2H16.6" stroke-width="1.25"/>
+                <circle cx="8" cy="17.2" r="2.6" fill="currentColor" fill-opacity="0.14"/>
+                <circle cx="16" cy="17.2" r="2.6" fill="currentColor" fill-opacity="0.14"/>
+                <path d="M12 13.4L8 14.6M12 13.4L16 14.6" stroke-width="1.1"/>
+            </symbol>
+            <symbol id="wi-brake" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="6.4" fill="currentColor" fill-opacity="0.1"/>
+                <circle cx="12" cy="12" r="2.1" fill="currentColor" fill-opacity="0.24"/>
+                <path d="M4.2 8.2A8.8 8.8 0 0 0 4.2 15.8M19.8 8.2A8.8 8.8 0 0 1 19.8 15.8" stroke-width="1.55"/>
+            </symbol>
+            <symbol id="wi-ap" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="8.2" stroke-dasharray="2.4 2" stroke-width="0.95" opacity="0.62"/>
+                <path d="M12 5.4L14.4 12L12 18.6L9.6 12Z" fill="currentColor" fill-opacity="0.16"/>
+                <path d="M5.4 12H18.6" stroke-width="0.9" opacity="0.58"/>
+            </symbol>
+            <symbol id="wi-turn" viewBox="0 0 24 24">
+                <path d="M5.2 16.4V10.6A5.6 5.6 0 0 1 16.4 10.6V13.8"/>
+                <path d="M13.6 11.2L16.4 14L19.2 11.2"/>
+                <path d="M4.6 19.2H19.4" stroke-width="0.85" opacity="0.45"/>
+            </symbol>
+            <symbol id="wi-cam" viewBox="0 0 24 24">
+                <rect x="3.8" y="7" width="12.2" height="10" rx="2" fill="currentColor" fill-opacity="0.12"/>
+                <path d="M16 10.2L20.4 7.8V16.2L16 13.8Z"/>
+                <circle cx="9.9" cy="12" r="2.2" stroke-width="1"/>
+            </symbol>
+            <symbol id="wi-engine" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="8.2" fill="currentColor" fill-opacity="0.08"/>
+                <circle cx="12" cy="12" r="2.1" fill="currentColor"/>
+                <path d="M12 4.2V9.9M12 14.1V19.8M4.2 12H9.9M14.1 12H19.8M6.5 6.5L10.5 10.5M13.5 13.5L17.5 17.5M17.5 6.5L13.5 10.5M10.5 13.5L6.5 17.5" stroke-width="1.05"/>
+            </symbol>
         </defs>
     </svg>
 
@@ -1622,7 +2083,7 @@
                     <td>No Tool, Flashlight</td>
                 </tr>
                 <tr>
-                    <td>Arrows ◄ ▲ ▼ ►</td>
+                    <td>Arrows <svg class="wcs-ico wcs-key-ico" aria-hidden="true"><use href="#wi-arrow-l"/></svg><svg class="wcs-ico wcs-key-ico" aria-hidden="true"><use href="#wi-arrow-u"/></svg><svg class="wcs-ico wcs-key-ico" aria-hidden="true"><use href="#wi-arrow-d"/></svg><svg class="wcs-ico wcs-key-ico" aria-hidden="true"><use href="#wi-arrow-r"/></svg></td>
                     <td>Move View</td>
                 </tr>
                 <tr>
@@ -1643,7 +2104,7 @@
                 </tr>
                 <tr>
                     <td>A</td>
-                    <td>Toggle Flight Simulator Mode. Vertical Mouse position controls elevator, Throttle: ▲ ▼ </td>
+                    <td>Toggle Flight Simulator Mode. Vertical Mouse position controls elevator, Throttle: <svg class="wcs-ico wcs-key-ico" aria-hidden="true"><use href="#wi-arrow-u"/></svg><svg class="wcs-ico wcs-key-ico" aria-hidden="true"><use href="#wi-arrow-d"/></svg> </td>
                 </tr>
                 <tr>
                     <td>F</td>
@@ -1741,27 +2202,27 @@
     <!-- Setup Mode Banner for Touch -->
     <div id="setupBanner">
         <span>Drag to change terrain</span>
-        <button id="setupStartBtn" type="button">Start Simulation</button>
+        <button id="setupStartBtn" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-play"/></svg><span class="wcs-lbl">Start Simulation</span></button>
     </div>
 
     <!-- Airplane Touch Controls Overlay -->
     <div id="airplaneTouchHud">
         <div class="hud-row">
             <span style="font-size: 0.78rem; color: #cbd5e1;">Drag screen up/down for pitch</span>
-            <button id="planeExitBtn" class="hud-btn warn" type="button">Exit Plane</button>
+            <button id="planeExitBtn" class="hud-btn warn" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-exit-plane"/></svg><span class="wcs-lbl">Exit Plane</span></button>
         </div>
         <div class="hud-row">
             <div class="hud-slider-wrap">
                 <span>Thr</span>
                 <input id="planeThrottleSlider" type="range" min="0" max="100" value="0" />
             </div>
-            <button id="planeGearBtn" class="hud-btn" type="button">Gear</button>
-            <button id="planeBrakeBtn" class="hud-btn" type="button">Brakes</button>
-            <button id="planeDropBtn" class="hud-btn" type="button">Water</button>
-            <button id="planeApBtn" class="hud-btn" type="button">AP</button>
-            <button id="planeTurnBtn" class="hud-btn" type="button">Turn</button>
-            <button id="planeCamBtn" class="hud-btn active" type="button">Cam</button>
-            <button id="planeEngBtn" class="hud-btn active" type="button">Eng</button>
+            <button id="planeGearBtn" class="hud-btn" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-gear"/></svg><span class="wcs-lbl">Gear</span></button>
+            <button id="planeBrakeBtn" class="hud-btn" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-brake"/></svg><span class="wcs-lbl">Brakes</span></button>
+            <button id="planeDropBtn" class="hud-btn" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-vapor"/></svg><span class="wcs-lbl">Water</span></button>
+            <button id="planeApBtn" class="hud-btn" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-ap"/></svg><span class="wcs-lbl">AP</span></button>
+            <button id="planeTurnBtn" class="hud-btn" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-turn"/></svg><span class="wcs-lbl">Turn</span></button>
+            <button id="planeCamBtn" class="hud-btn active" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-cam"/></svg><span class="wcs-lbl">Cam</span></button>
+            <button id="planeEngBtn" class="hud-btn active" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-engine"/></svg><span class="wcs-lbl">Eng</span></button>
         </div>
     </div>
 
@@ -1769,7 +2230,7 @@
     <div id="hudToolsDrawer" class="hud-drawer">
         <div class="drawer-header">
             <span class="drawer-title">Brushes &amp; Tools</span>
-            <button id="closeToolsDrawerBtn" class="drawer-close" type="button">✕</button>
+            <button id="closeToolsDrawerBtn" class="drawer-close" type="button" aria-label="Close"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-close"/></svg></button>
         </div>
         <div class="hud-row">
             <div class="hud-slider-wrap">
@@ -1782,35 +2243,35 @@
             </div>
         </div>
         <div class="hud-row">
-            <button id="hudInvertBtn" class="hud-chip" type="button" style="flex:1;">± Invert</button>
-            <button id="hudWholeWidthBtn" class="hud-chip" type="button" style="flex:1;">↔ Full Width</button>
+            <button id="hudInvertBtn" class="hud-chip" type="button" style="flex:1;"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-invert"/></svg><span class="wcs-lbl">Invert</span></button>
+            <button id="hudWholeWidthBtn" class="hud-chip" type="button" style="flex:1;"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-fullwidth"/></svg><span class="wcs-lbl">Full Width</span></button>
         </div>
         <div class="drawer-section-label">Navigation &amp; Atmosphere</div>
         <div class="hud-grid">
-            <button class="hud-chip active" data-tool="TOOL_NONE" type="button">✋ Pan</button>
-            <button class="hud-chip" data-tool="TOOL_TEMPERATURE" type="button">🌡️ Heat</button>
-            <button class="hud-chip" data-tool="TOOL_COOL" type="button">🧊 Cool</button>
-            <button class="hud-chip" data-tool="TOOL_CLOUD" type="button">☁️ Cloud</button>
-            <button class="hud-chip" data-tool="TOOL_CLEAR_CLOUD" type="button">🌤️ Clear Cloud</button>
-            <button class="hud-chip" data-tool="TOOL_WATER" type="button">💧 Vapor</button>
-            <button class="hud-chip" data-tool="TOOL_WIND" type="button">🌬️ Wind</button>
-            <button class="hud-chip" data-tool="TOOL_SMOKE" type="button">💨 Smoke</button>
-            <button class="hud-chip" data-tool="TOOL_STATION" type="button">📡 Station</button>
-            <button class="hud-chip" data-tool="TOOL_ERASE_STATION" type="button">🧹 Del Probe</button>
+            <button class="hud-chip active" data-tool="TOOL_NONE" data-icon="pan" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-pan"/></svg><span class="wcs-lbl">Pan</span></button>
+            <button class="hud-chip" data-tool="TOOL_TEMPERATURE" data-icon="heat" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-heat"/></svg><span class="wcs-lbl">Heat</span></button>
+            <button class="hud-chip" data-tool="TOOL_COOL" data-icon="cool" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-cool"/></svg><span class="wcs-lbl">Cool</span></button>
+            <button class="hud-chip" data-tool="TOOL_CLOUD" data-icon="cloud" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-cloud"/></svg><span class="wcs-lbl">Cloud</span></button>
+            <button class="hud-chip" data-tool="TOOL_CLEAR_CLOUD" data-icon="clear-cloud" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-clear-cloud"/></svg><span class="wcs-lbl">Clear Cloud</span></button>
+            <button class="hud-chip" data-tool="TOOL_WATER" data-icon="vapor" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-vapor"/></svg><span class="wcs-lbl">Vapor</span></button>
+            <button class="hud-chip" data-tool="TOOL_WIND" data-icon="wind" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-wind"/></svg><span class="wcs-lbl">Wind</span></button>
+            <button class="hud-chip" data-tool="TOOL_SMOKE" data-icon="smoke" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-smoke"/></svg><span class="wcs-lbl">Smoke</span></button>
+            <button class="hud-chip" data-tool="TOOL_STATION" data-icon="station" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-station"/></svg><span class="wcs-lbl">Station</span></button>
+            <button class="hud-chip" data-tool="TOOL_ERASE_STATION" data-icon="del-probe" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-del-probe"/></svg><span class="wcs-lbl">Del Probe</span></button>
         </div>
         <div class="drawer-section-label">Terrain &amp; Surface</div>
         <div class="hud-grid">
-            <button class="hud-chip" data-tool="TOOL_WALL_LAND" type="button">⛰️ Land</button>
-            <button class="hud-chip" data-tool="TOOL_ERASE_LAND" type="button">⛏️ Lower Land</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_SEA" type="button">🌊 Sea</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_FIRE" type="button">🔥 Fire</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_MOIST" type="button">🌱 Moist</button>
-            <button class="hud-chip" data-tool="TOOL_VEGETATION" type="button">🌲 Trees</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_SNOW" type="button">❄️ Snow</button>
-            <button class="hud-chip" data-tool="TOOL_CLEAR_SNOW" type="button">☀️ Clear Snow</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_URBAN" type="button">🏙️ Urban</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_RUNWAY" type="button">🛫 Runway</button>
-            <button class="hud-chip" data-tool="TOOL_WALL_INDUSTRIAL" type="button">🏭 Industry</button>
+            <button class="hud-chip" data-tool="TOOL_WALL_LAND" data-icon="land" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-land"/></svg><span class="wcs-lbl">Land</span></button>
+            <button class="hud-chip" data-tool="TOOL_ERASE_LAND" data-icon="lower-land" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-lower-land"/></svg><span class="wcs-lbl">Lower Land</span></button>
+            <button class="hud-chip" data-tool="TOOL_WALL_SEA" data-icon="sea" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-sea"/></svg><span class="wcs-lbl">Sea</span></button>
+            <button class="hud-chip" data-tool="TOOL_WALL_FIRE" data-icon="fire" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-fire"/></svg><span class="wcs-lbl">Fire</span></button>
+            <button class="hud-chip" data-tool="TOOL_WALL_MOIST" data-icon="moist" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-moist"/></svg><span class="wcs-lbl">Moist</span></button>
+            <button class="hud-chip" data-tool="TOOL_VEGETATION" data-icon="trees" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-trees"/></svg><span class="wcs-lbl">Trees</span></button>
+            <button class="hud-chip" data-tool="TOOL_WALL_SNOW" data-icon="snow" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-snow"/></svg><span class="wcs-lbl">Snow</span></button>
+            <button class="hud-chip" data-tool="TOOL_CLEAR_SNOW" data-icon="clear-snow" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-clear-snow"/></svg><span class="wcs-lbl">Clear Snow</span></button>
+            <button class="hud-chip" data-tool="TOOL_WALL_URBAN" data-icon="urban" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-urban"/></svg><span class="wcs-lbl">Urban</span></button>
+            <button class="hud-chip" data-tool="TOOL_WALL_RUNWAY" data-icon="runway" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-runway"/></svg><span class="wcs-lbl">Runway</span></button>
+            <button class="hud-chip" data-tool="TOOL_WALL_INDUSTRIAL" data-icon="industry" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-industry"/></svg><span class="wcs-lbl">Industry</span></button>
         </div>
     </div>
 
@@ -1818,63 +2279,63 @@
     <div id="hudViewDrawer" class="hud-drawer">
         <div class="drawer-header">
             <span class="drawer-title">Display &amp; Overlays</span>
-            <button id="closeViewDrawerBtn" class="drawer-close" type="button">✕</button>
+            <button id="closeViewDrawerBtn" class="drawer-close" type="button" aria-label="Close"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-close"/></svg></button>
         </div>
         <div class="drawer-section-label">Display Mode</div>
         <div class="hud-grid">
-            <button class="hud-chip active" data-display="DISP_REAL" type="button">Realistic</button>
-            <button class="hud-chip" data-display="DISP_TEMPERATURE" type="button">Temp</button>
-            <button class="hud-chip" data-display="DISP_WATER" type="button">Water</button>
-            <button class="hud-chip" data-display="DISP_HUMD" type="button">Humidity</button>
-            <button class="hud-chip" data-display="DISP_HORIVEL" type="button">Wind X</button>
-            <button class="hud-chip" data-display="DISP_VERTVEL" type="button">Wind Y</button>
-            <button class="hud-chip" data-display="DISP_AIRQUALITY" type="button">Air Qual</button>
-            <button class="hud-chip" data-display="DISP_IRHEATING" type="button">IR Heat</button>
-            <button class="hud-chip" data-display="DISP_IRDOWNTEMP" type="button">IR Down</button>
-            <button class="hud-chip" data-display="DISP_IRUPTEMP" type="button">IR Up</button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_MASS" type="button">Precip M</button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_HEAT" type="button">Precip H</button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_VAPOR" type="button">Precip V</button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_RAIN" type="button">Rain Dep</button>
-            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_SNOW" type="button">Snow Dep</button>
-            <button class="hud-chip" data-display="DISP_SOIL_MOISTURE" type="button">Soil M</button>
-            <button class="hud-chip" data-display="DISP_CURL" type="button">Curl</button>
+            <button class="hud-chip active" data-display="DISP_REAL" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-real"/></svg><span class="wcs-lbl">Realistic</span></button>
+            <button class="hud-chip" data-display="DISP_TEMPERATURE" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-temp"/></svg><span class="wcs-lbl">Temp</span></button>
+            <button class="hud-chip" data-display="DISP_WATER" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-water"/></svg><span class="wcs-lbl">Water</span></button>
+            <button class="hud-chip" data-display="DISP_HUMD" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-humd"/></svg><span class="wcs-lbl">Humidity</span></button>
+            <button class="hud-chip" data-display="DISP_HORIVEL" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-windx"/></svg><span class="wcs-lbl">Wind X</span></button>
+            <button class="hud-chip" data-display="DISP_VERTVEL" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-windy"/></svg><span class="wcs-lbl">Wind Y</span></button>
+            <button class="hud-chip" data-display="DISP_AIRQUALITY" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-aq"/></svg><span class="wcs-lbl">Air Qual</span></button>
+            <button class="hud-chip" data-display="DISP_IRHEATING" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-irheat"/></svg><span class="wcs-lbl">IR Heat</span></button>
+            <button class="hud-chip" data-display="DISP_IRDOWNTEMP" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-irdown"/></svg><span class="wcs-lbl">IR Down</span></button>
+            <button class="hud-chip" data-display="DISP_IRUPTEMP" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-irup"/></svg><span class="wcs-lbl">IR Up</span></button>
+            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_MASS" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-pmass"/></svg><span class="wcs-lbl">Precip M</span></button>
+            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_HEAT" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-pheat"/></svg><span class="wcs-lbl">Precip H</span></button>
+            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_VAPOR" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-pvapor"/></svg><span class="wcs-lbl">Precip V</span></button>
+            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_RAIN" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-raindep"/></svg><span class="wcs-lbl">Rain Dep</span></button>
+            <button class="hud-chip" data-display="DISP_PRECIPFEEDBACK_SNOW" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-snowdep"/></svg><span class="wcs-lbl">Snow Dep</span></button>
+            <button class="hud-chip" data-display="DISP_SOIL_MOISTURE" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-soilm"/></svg><span class="wcs-lbl">Soil M</span></button>
+            <button class="hud-chip" data-display="DISP_CURL" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-d-curl"/></svg><span class="wcs-lbl">Curl</span></button>
         </div>
         <div class="drawer-section-label">Overlays &amp; Camera</div>
         <div class="hud-grid">
-            <button id="hudGraphBtn" class="hud-chip" type="button">📊 Graph</button>
-            <button id="hudDropsBtn" class="hud-chip" type="button">🌧️ Drops</button>
-            <button id="hudVecBtn" class="hud-chip" type="button">🧭 Vectors</button>
-            <button id="hudStationsBtn" class="hud-chip active" type="button">📡 Stations</button>
-            <button id="hudClearStationsBtn" class="hud-chip" type="button">🗑️ Clear Probes</button>
-            <button id="hudResetViewBtn" class="hud-chip" type="button">🔄 Reset View</button>
-            <button id="hudFullscreenBtn" class="hud-chip" type="button">⛶ Full</button>
-            <button id="hudLiquidGlassBtn" class="hud-chip active" type="button">✨ Glass</button>
+            <button id="hudGraphBtn" class="hud-chip" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-graph"/></svg><span class="wcs-lbl">Graph</span></button>
+            <button id="hudDropsBtn" class="hud-chip" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-drops"/></svg><span class="wcs-lbl">Drops</span></button>
+            <button id="hudVecBtn" class="hud-chip" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-vectors"/></svg><span class="wcs-lbl">Vectors</span></button>
+            <button id="hudStationsBtn" class="hud-chip active" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-station"/></svg><span class="wcs-lbl">Stations</span></button>
+            <button id="hudClearStationsBtn" class="hud-chip" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-clear-probes"/></svg><span class="wcs-lbl">Clear Probes</span></button>
+            <button id="hudResetViewBtn" class="hud-chip" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-reset-view"/></svg><span class="wcs-lbl">Reset View</span></button>
+            <button id="hudFullscreenBtn" class="hud-chip" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-fullscreen"/></svg><span class="wcs-lbl">Full</span></button>
+            <button id="hudLiquidGlassBtn" class="hud-chip active" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-glass"/></svg><span class="wcs-lbl">Glass</span></button>
         </div>
         <div class="drawer-section-label">Stage Controls</div>
         <div class="hud-row">
-            <button id="hudRestartDrawerBtn" class="hud-chip" type="button" style="flex:1;">↻ Restart Stage</button>
-            <button id="hudHomeDrawerBtn" class="hud-chip" type="button" style="flex:1;">⌂ Main Menu</button>
+            <button id="hudRestartDrawerBtn" class="hud-chip" type="button" style="flex:1;"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-restart"/></svg><span class="wcs-lbl">Restart Stage</span></button>
+            <button id="hudHomeDrawerBtn" class="hud-chip" type="button" style="flex:1;"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-home"/></svg><span class="wcs-lbl">Main Menu</span></button>
         </div>
     </div>
 
     <!-- Compact Liquid Glass / Classic Bottom Dock -->
     <div id="topSpeedBar" class="sim-speed-pill" aria-label="Simulation speed">
-        <button id="hudSlowBtn" class="speed-btn" type="button" title="Slow Down">−</button>
+        <button id="hudSlowBtn" class="speed-btn" type="button" title="Slow Down" aria-label="Slow Down"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-minus"/></svg></button>
         <span id="hudSpeedLabel" class="speed-label">x1</span>
-        <button id="hudFastBtn" class="speed-btn" type="button" title="Speed Up">+</button>
+        <button id="hudFastBtn" class="speed-btn" type="button" title="Speed Up" aria-label="Speed Up"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-plus"/></svg></button>
     </div>
 
-    <button id="mobileHudToggle" type="button">Controls ▲</button>
+    <button id="mobileHudToggle" type="button"><span class="wcs-lbl">Controls</span><svg class="wcs-ico" aria-hidden="true"><use href="#wi-up"/></svg></button>
     <div id="mobileHud">
-        <button id="hudPauseBtn" class="dock-btn icon-only" type="button" title="Pause / Play">⏸</button>
-        <button id="hudToolsBtn" class="dock-btn" type="button">✋ Pan</button>
-        <button id="hudViewBtn" class="dock-btn" type="button">🌤️ View</button>
-        <button id="hudPlaneBtn" class="dock-btn icon-only" type="button" title="Flight Mode">✈️</button>
-        <button id="hudRestartBtn" class="dock-btn icon-only" type="button" title="Restart Stage">↻</button>
-        <button id="hudHomeBtn" class="dock-btn icon-only" type="button" title="Main Menu">⌂</button>
-        <button id="hudGuiBtn" class="dock-btn icon-only" type="button" title="Advanced Settings">⚙️</button>
-        <button id="hudHideBtn" class="dock-btn icon-only" type="button" title="Hide Controls">▼</button>
+        <button id="hudPauseBtn" class="dock-btn icon-only" type="button" title="Pause / Play" aria-label="Pause / Play"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-pause"/></svg></button>
+        <button id="hudToolsBtn" class="dock-btn" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-pan"/></svg><span class="wcs-lbl">Pan</span></button>
+        <button id="hudViewBtn" class="dock-btn" type="button"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-view"/></svg><span class="wcs-lbl">View</span></button>
+        <button id="hudPlaneBtn" class="dock-btn icon-only" type="button" title="Flight Mode" aria-label="Flight Mode"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-plane"/></svg></button>
+        <button id="hudRestartBtn" class="dock-btn icon-only" type="button" title="Restart Stage" aria-label="Restart Stage"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-restart"/></svg></button>
+        <button id="hudHomeBtn" class="dock-btn icon-only" type="button" title="Main Menu" aria-label="Main Menu"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-home"/></svg></button>
+        <button id="hudGuiBtn" class="dock-btn icon-only" type="button" title="Advanced Settings" aria-label="Advanced Settings"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-settings"/></svg></button>
+        <button id="hudHideBtn" class="dock-btn icon-only" type="button" title="Hide Controls" aria-label="Hide Controls"><svg class="wcs-ico" aria-hidden="true"><use href="#wi-hide"/></svg></button>
     </div>
 
     <script>

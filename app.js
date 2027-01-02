@@ -608,6 +608,101 @@ window.isLiquidGlassEnabled = function() {
   return !!uiThemeState.liquidGlass;
 };
 
+// === WCS2D Unified Hand-Drawn Scientific Line-Art Helpers (SVG + Canvas 2D) ===
+function wcsIconMarkup(name) {
+  return '<svg class="wcs-ico" aria-hidden="true"><use href="#wi-' + name + '"/></svg>';
+}
+function wcsDrawCanvasGlyph(c, kind, cx, cy, size, color) {
+  const r = (size || 10) * 0.5;
+  c.save();
+  c.translate(cx, cy);
+  c.strokeStyle = color || '#ffffff';
+  c.fillStyle = color || '#ffffff';
+  c.lineWidth = Math.max(1.0, size * 0.115);
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.beginPath();
+  if (kind === 'close') {
+    c.moveTo(-r * 0.72, -r * 0.72); c.lineTo(r * 0.72, r * 0.72);
+    c.moveTo(r * 0.72, -r * 0.72); c.lineTo(-r * 0.72, r * 0.72);
+    c.stroke();
+  } else if (kind === 'rain') {
+    c.moveTo(-r * 0.55, -r * 0.55); c.lineTo(-r * 0.85, r * 0.55);
+    c.moveTo(r * 0.1, -r * 0.75); c.lineTo(-r * 0.2, r * 0.7);
+    c.moveTo(r * 0.75, -r * 0.4); c.lineTo(r * 0.45, r * 0.6);
+    c.stroke();
+  } else if (kind === 'snow') {
+    for (let i = 0; i < 3; i++) {
+      const a = i * Math.PI / 3;
+      c.moveTo(Math.cos(a) * -r * 0.88, Math.sin(a) * -r * 0.88);
+      c.lineTo(Math.cos(a) * r * 0.88, Math.sin(a) * r * 0.88);
+    }
+    c.stroke();
+  } else if (kind === 'mixed') {
+    c.moveTo(-r * 0.45, -r * 0.7); c.lineTo(-r * 0.72, r * 0.55);
+    c.moveTo(r * 0.42, -r * 0.65); c.lineTo(r * 0.42, r * 0.65);
+    c.moveTo(-r * 0.08, 0); c.lineTo(r * 0.92, 0);
+    c.moveTo(r * 0.08, -r * 0.42); c.lineTo(r * 0.76, r * 0.42);
+    c.stroke();
+  } else if (kind === 'ice') {
+    c.moveTo(0, -r * 0.88); c.lineTo(r * 0.72, 0); c.lineTo(0, r * 0.88); c.lineTo(-r * 0.72, 0); c.closePath();
+    c.stroke();
+    c.beginPath(); c.moveTo(-r * 0.28, -r * 0.22); c.lineTo(r * 0.28, r * 0.22); c.stroke();
+  } else if (kind === 'hail') {
+    c.arc(0, 0, r * 0.72, 0, Math.PI * 2); c.stroke();
+    c.beginPath(); c.arc(-r * 0.18, -r * 0.18, r * 0.2, 0, Math.PI * 2); c.fill();
+  } else if (kind === 'solar') {
+    c.arc(0, 0, r * 0.42, 0, Math.PI * 2); c.stroke();
+    c.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      c.moveTo(Math.cos(a) * r * 0.62, Math.sin(a) * r * 0.62);
+      c.lineTo(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95);
+    }
+    c.stroke();
+  } else if (kind === 'ir') {
+    for (let k = -1; k <= 1; k++) {
+      const x = k * r * 0.56;
+      c.moveTo(x, r * 0.82);
+      c.bezierCurveTo(x - r * 0.3, r * 0.2, x + r * 0.3, -r * 0.2, x, -r * 0.82);
+    }
+    c.stroke();
+  } else if (kind === 'moisture') {
+    c.moveTo(0, -r * 0.88);
+    c.bezierCurveTo(r * 0.78, 0, r * 0.72, r * 0.85, 0, r * 0.85);
+    c.bezierCurveTo(-r * 0.72, r * 0.85, -r * 0.78, 0, 0, -r * 0.88);
+    c.stroke();
+  } else if (kind === 'sea') {
+    for (let row = -1; row <= 1; row += 2) {
+      const y = row * r * 0.36;
+      c.moveTo(-r * 0.9, y);
+      c.quadraticCurveTo(-r * 0.45, y - r * 0.42, 0, y);
+      c.quadraticCurveTo(r * 0.45, y + r * 0.42, r * 0.9, y);
+    }
+    c.stroke();
+  } else if (kind === 'temp') {
+    c.moveTo(0, -r * 0.88); c.lineTo(0, r * 0.28);
+    c.stroke();
+    c.beginPath(); c.arc(0, r * 0.54, r * 0.36, 0, Math.PI * 2); c.fill();
+    c.beginPath();
+    c.moveTo(r * 0.38, -r * 0.55); c.lineTo(r * 0.68, -r * 0.55);
+    c.moveTo(r * 0.38, -r * 0.12); c.lineTo(r * 0.62, -r * 0.12);
+    c.stroke();
+  } else if (kind === 'throttle') {
+    c.moveTo(0, -r * 0.85); c.lineTo(0, r * 0.85);
+    c.moveTo(-r * 0.55, -r * 0.15); c.lineTo(r * 0.55, -r * 0.15);
+    c.stroke();
+    c.beginPath(); c.rect(-r * 0.38, -r * 0.35, r * 0.76, r * 0.4); c.stroke();
+  } else if (kind === 'gear_down') {
+    for (let k = -1; k <= 1; k++) {
+      const x = k * r * 0.82;
+      c.moveTo(x - r * 0.28, -r * 0.42); c.lineTo(x + r * 0.28, -r * 0.42); c.lineTo(x, r * 0.45); c.closePath();
+    }
+    c.fill();
+  }
+  c.restore();
+}
+
 window.setLiquidGlassEnabled = function(enabled) {
   const on = !!enabled;
   uiThemeState.liquidGlass = on;
@@ -621,7 +716,7 @@ window.setLiquidGlassEnabled = function(enabled) {
   const introBtn = document.getElementById('introGlassToggle');
   if (introBtn) {
     introBtn.classList.toggle('active', on);
-    introBtn.textContent = on ? '✨ Liquid Glass: ON' : 'Classic UI';
+    introBtn.innerHTML = wcsIconMarkup('glass') + '<span class="wcs-lbl">' + (on ? 'Liquid Glass: ON' : 'Classic UI') + '</span>';
   }
   const hudBtn = document.getElementById('hudLiquidGlassBtn');
   if (hudBtn) {
@@ -1713,28 +1808,27 @@ class Weatherstation
 
     // Erase indicator badge or real local precipitation badge
     if (isEraseMode) {
-      c.font = 'bold 11px Arial';
-      c.fillStyle = '#fca5a5';
-      c.fillText('✕', w - 16, 15);
+      wcsDrawCanvasGlyph(c, 'close', w - 12, 11, 10, '#fca5a5');
     } else if (pt !== 'NONE') {
-      let badgeIcon = '🌧';
+      let badgeGlyph = 'rain';
       let badgeCol = '#7dd3fc';
       if (pt === 'SNOW' || pt === 'WET_SNOW') {
-        badgeIcon = '❄';
+        badgeGlyph = 'snow';
         badgeCol = (pt === 'WET_SNOW') ? '#bae6fd' : '#e2f1ff';
       } else if (pt === 'MIXED' || pt === 'GRAUPEL') {
-        badgeIcon = '🌨';
+        badgeGlyph = 'mixed';
         badgeCol = '#dbeafe';
       } else if (pt === 'FREEZING_RAIN' || pt === 'SLEET') {
-        badgeIcon = '🧊';
+        badgeGlyph = 'ice';
         badgeCol = '#67e8f9';
       } else if (pt === 'HAIL') {
-        badgeIcon = '⚪';
+        badgeGlyph = 'hail';
         badgeCol = '#e9d5ff';
       }
+      wcsDrawCanvasGlyph(c, badgeGlyph, w - 58, 11, 10, badgeCol);
       c.font = '10px Arial';
       c.fillStyle = badgeCol;
-      c.fillText(badgeIcon + ' ' + this.#precipLevel, w - 56, 15);
+      c.fillText(this.#precipLevel, w - 50, 15);
     }
 
     if (this.#displaySunAndIRPower) {
@@ -1743,12 +1837,16 @@ class Weatherstation
       c.fillText('RH ' + this.#relativeHumd.toFixed(0) + '%  Tw ' + printTemp(this.#wetBulb), 9, 30);
 
       c.fillStyle = '#FFFFFF';
-      c.fillText('🔅 ' + this.#solarPower.toFixed(0) + ' W/m²', 9, 44);
+      wcsDrawCanvasGlyph(c, 'solar', 14, 40, 10, '#fde68a');
+      c.fillText(this.#solarPower.toFixed(0) + ' W/m²', 23, 44);
       if (this.#isOnLand && this.#groundTemp > -80.0) {
         c.fillStyle = '#fde68a';
-        c.fillText('Tg ' + printTemp(this.#groundTemp) + '  ♨ ' + this.#netIRpow.toFixed(0), 9, 59);
+        c.fillText('Tg ' + printTemp(this.#groundTemp), 9, 59);
+        wcsDrawCanvasGlyph(c, 'ir', 76, 55, 10, '#fdba74');
+        c.fillText(this.#netIRpow.toFixed(0), 85, 59);
       } else {
-        c.fillText('♨️ ' + this.#netIRpow.toFixed(0) + ' W/m²', 9, 59);
+        wcsDrawCanvasGlyph(c, 'ir', 14, 55, 10, '#fdba74');
+        c.fillText(this.#netIRpow.toFixed(0) + ' W/m²', 23, 59);
       }
     } else {
       c.font = '10.5px Arial';
@@ -1808,27 +1906,32 @@ class Weatherstation
       }
 
       if (this.#soilMoisture > 0.) {
+        wcsDrawCanvasGlyph(c, 'moisture', 13, 58, 9.5, '#7dd3fc');
         c.fillStyle = '#cbd5e1';
         c.font = '10px Arial';
-        c.fillText('💧' + printSoilMoisture(this.#soilMoisture), 8, 62);
+        c.fillText(printSoilMoisture(this.#soilMoisture), 20, 62);
       } else if (this.#waterTemperature > -1.0 && this.#waterTemperature < 60.0) {
+        wcsDrawCanvasGlyph(c, 'sea', 14, 58, 10, '#60a5fa');
         c.fillStyle = '#60a5fa';
         c.font = '10px Arial';
-        c.fillText('🌊' + printTemp(this.#waterTemperature), 8, 62);
+        c.fillText(printTemp(this.#waterTemperature), 22, 62);
       }
 
       if (this.#snowHeight > 0.05) {
+        wcsDrawCanvasGlyph(c, 'snow', 80, 58, 9.5, '#e2f1ff');
         c.fillStyle = '#f8fafc';
         c.font = '10px Arial';
-        c.fillText('❄' + printSnowHeight(this.#snowHeight), 76, 62);
+        c.fillText(printSnowHeight(this.#snowHeight), 88, 62);
       } else if (this.#surfGlaze > 0.1) {
+        wcsDrawCanvasGlyph(c, 'ice', 80, 58, 9.5, '#67e8f9');
         c.fillStyle = '#67e8f9';
         c.font = '10px Arial';
-        c.fillText('🧊' + this.#surfGlaze.toFixed(1) + 'mm', 76, 62);
+        c.fillText(this.#surfGlaze.toFixed(1) + 'mm', 88, 62);
       } else if (this.#surfHail > 0.2) {
+        wcsDrawCanvasGlyph(c, 'hail', 80, 58, 9.5, '#e9d5ff');
         c.fillStyle = '#e9d5ff';
         c.font = '10px Arial';
-        c.fillText('⚪Hail', 76, 62);
+        c.fillText('Hail', 88, 62);
       }
     }
 
@@ -2254,7 +2357,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   await setLoadingBar();
 
   // Start fetching shader bundle + texture images immediately in background while UI initializes
-  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg34', {cache : 'no-store'})
+  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg35', {cache : 'no-store'})
     .then((r) => r.ok ? r.json() : null)
     .catch(() => null);
   const _preloadedImagesPromise = Promise.all([
@@ -3560,26 +3663,28 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       ctx.fillRect(0, 0, this.#instrumentCanvas.width, topBarHeight);
 
       ctx.fillStyle = '#00FFFF';
-      ctx.font = '30px serif';
-      ctx.fillText('🌡 ' + printTemp(OAT_C), 0, 40);
+      ctx.font = '24px sans-serif';
+      wcsDrawCanvasGlyph(ctx, 'temp', 11, 30, 18, '#00FFFF');
+      ctx.fillText(printTemp(OAT_C), 25, 39);
 
       ctx.fillStyle = '#FFFF00';
-      ctx.fillText('🎚️ ' + throttle.toFixed() + ' %', 140, 40);
+      wcsDrawCanvasGlyph(ctx, 'throttle', 152, 30, 20, '#FFFF00');
+      ctx.fillText(throttle.toFixed() + ' %', 168, 39);
 
       this.#N1Indicator.update(N1);
 
       let gearStatusIndicator = '';
       if (gearStatus == 'UP') {
         gearStatusIndicator = 'UP';
-        ctx.fillStyle = '#444444';
+        ctx.fillStyle = '#666666';
+        ctx.fillText(gearStatusIndicator, 290, 39);
       } else if (gearStatus == 'EXTENDING' || gearStatus == 'RETRACTING') {
         gearStatusIndicator = 'UNLK';
-        ctx.fillStyle = '#FF0000';
+        ctx.fillStyle = '#FF3B3B';
+        ctx.fillText(gearStatusIndicator, 290, 39);
       } else if (gearStatus == 'DOWN') {
-        gearStatusIndicator = '▽▽▽';
-        ctx.fillStyle = '#00FF00';
+        wcsDrawCanvasGlyph(ctx, 'gear_down', 322, 30, 26, '#00FF7F');
       }
-      ctx.fillText(gearStatusIndicator, 290, 40);
 
 
       let AOA = pitchAngle - airAngle;
@@ -4989,15 +5094,18 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
         if (hudWholeWidthBtn)
           hudWholeWidthBtn.classList.remove('active');
       }
-      let label = '✋ Pan';
+      let label = 'Pan';
+      let iconName = 'pan';
       toolChips.forEach((chip) => {
         const isMatch = chip.getAttribute('data-tool') === toolId;
         chip.classList.toggle('active', isMatch);
-        if (isMatch)
+        if (isMatch) {
           label = chip.textContent.trim();
+          iconName = chip.getAttribute('data-icon') || 'pan';
+        }
       });
       if (hudToolsBtn)
-        hudToolsBtn.textContent = label;
+        hudToolsBtn.innerHTML = wcsIconMarkup(iconName) + '<span class="wcs-lbl">' + label + '</span>';
     }
 
     function selectDisplay(dispId)
@@ -5066,7 +5174,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       hudPauseBtn.onclick = () => {
         guiControls.paused = !guiControls.paused;
         handlePause();
-        hudPauseBtn.textContent = guiControls.paused ? '▶' : '⏸';
+        hudPauseBtn.innerHTML = wcsIconMarkup(guiControls.paused ? 'play' : 'pause');
         hudPauseBtn.classList.toggle('active', guiControls.paused);
       };
     }
@@ -5093,7 +5201,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
           guiControls.paused = false;
           handlePause();
           if (hudPauseBtn) {
-            hudPauseBtn.textContent = '⏸';
+            hudPauseBtn.innerHTML = wcsIconMarkup('pause');
             hudPauseBtn.classList.remove('active');
           }
         }
@@ -5317,7 +5425,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       const paused = !!guiControls.paused;
       if (_lastHud.paused !== paused && hudPauseBtn) {
         _lastHud.paused = paused;
-        hudPauseBtn.textContent = paused ? '▶' : '⏸';
+        hudPauseBtn.innerHTML = wcsIconMarkup(paused ? 'play' : 'pause');
         hudPauseBtn.classList.toggle('active', paused);
       }
       const bSize = Math.round(guiControls.brushSize);
@@ -5572,18 +5680,23 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
 
             let soilMoisture_mm = waterTextureValues[4 * y + 2];
             if (soilMoisture_mm > 0.) {
-              c.fillText('💧' + printSoilMoisture(soilMoisture_mm), 65, scrYpos + 17);
+              wcsDrawCanvasGlyph(c, 'moisture', 60, scrYpos + 13, 10, '#7dd3fc');
+              c.fillText(printSoilMoisture(soilMoisture_mm), 68, scrYpos + 17);
             }
 
             let snowHeight_cm = waterTextureValues[4 * y + 3];
             if (snowHeight_cm > 0.) {
-              c.fillText('❄' + printSnowHeight(snowHeight_cm), 160, scrYpos + 17); // display snow height
+              wcsDrawCanvasGlyph(c, 'snow', 155, scrYpos + 13, 10, '#e2f1ff');
+              c.fillText(printSnowHeight(snowHeight_cm), 164, scrYpos + 17); // display snow height
             }
           } else if (wallTextureValues[4 * y + 0] == 2) {                          // is water
             c.fillStyle = 'lightblue';
             c.lineWidth = 1.0;
             let waterTempC = KtoC(potentialTemp);                                                           // water temperature is stored as absolute, not dependant on height
-            c.fillText('🌊 🌡' + printTemp(waterTempC), T_to_Xpos(waterTempC, scrYpos) - 33, scrYpos + 17); // display water surface temperature
+            let wx = T_to_Xpos(waterTempC, scrYpos) - 33;
+            wcsDrawCanvasGlyph(c, 'sea', wx - 16, scrYpos + 13, 10, '#7dd3fc');
+            wcsDrawCanvasGlyph(c, 'temp', wx - 4, scrYpos + 13, 10, '#bae6fd');
+            c.fillText(printTemp(waterTempC), wx + 3, scrYpos + 17); // display water surface temperature
           }
         }
       }
