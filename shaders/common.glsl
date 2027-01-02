@@ -121,6 +121,15 @@ precision highp isampler2D;
 #define SURF_HAIL 2    // ground hail & sleet accumulation/impact intensity
 #define SURF_RUNOFF 3  // active rainwater & snowmelt surface film (0..1)
 
+// Dynamic 1D Shallow-Water Hydrology Texture (sim_res_x x 1, RGBA32F, wrapped horizontally)
+#define HYDRO_DEPTH 0  // physical surface water depth in simulation cells (land: >=0, lake/sea: dynamic surge above baseline)
+#define HYDRO_VEL 1    // horizontal shallow-water flow velocity (cells/substep)
+#define HYDRO_TURB 2   // turbulence, rapids foam & rain-impact ripple energy (0..1)
+#define HYDRO_BED 3    // cached top solid/water surface cell index z_b(x)
+#define MAX_HYDRO_DEPTH 4.5
+#define MAX_HYDRO_VEL 1.45
+#define HYDRO_SEA_BASE 0.80
+
 
 // Universal Functions
 float map_range(float value, float min1, float max1, float min2, float max2) { return min2 + (value - min1) * (max2 - min2) / (max1 - min1); }

@@ -25,6 +25,7 @@ uniform sampler2D lightningDataTex;
 
 uniform sampler2D ambientLightTex;
 uniform sampler2D precipPhaseTex;
+uniform sampler2D hydroTex;
 
 uniform vec2 aspectRatios; // [0] Sim       [1] canvas
 
@@ -211,60 +212,32 @@ vec3 getWallColorEx(float depth, float surfDepth, float slopeSteep, float slopeD
     onLight += vec3(0.82, 0.93, 1.0) * glazeAmt * (0.14 + 0.34 * glazeGlint);
   }
 
-  // Wet-surface darkening, reflective basin puddles with expanding raindrop ripples, and animated downhill runoff streams
+  // Authentic wet-surface darkening & subtle capillary damp rim (real standing puddles, streams & basins render physically from hydroTex)
   if (surfDepth < 0.96 && snowMask < 0.88) {
-    float wetness = clamp(smoothstep(10.0, 40.0, water[SOIL_MOISTURE]) * 0.72 + smoothstep(0.003, 0.075, airRainAbove) * 0.86 + surfRunoff * 1.0, 0.0, 1.0);
+    float wetness = clamp(smoothstep(10.0, 42.0, water[SOIL_MOISTURE]) * 0.68 + smoothstep(0.003, 0.08, airRainAbove) * 0.72 + surfRunoff * 0.95, 0.0, 1.0);
     wetness *= (1.0 - snowMask);
     if (wetness > 0.01) {
-      float surfaceSkin = 1.0 - smoothstep(0.0, 0.90, surfDepth);
-      col *= mix(1.0, 0.44, wetness * surfaceSkin);
+      float surfaceSkin = 1.0 - smoothstep(0.0, 0.85, surfDepth);
+      col *= mix(1.0, 0.48, wetness * surfaceSkin);
 
-      float topSheen = 1.0 - smoothstep(0.0, 0.52, surfDepth);
-      float bareFactor = mix(1.36, 0.78, min(wallVeg / 60.0, 1.0));
-      float sunGlint = pow(max(cos(sunAngle), 0.20), 1.25) * lightIntensity;
-      float wetReflect = wetness * topSheen * bareFactor * (0.12 + 0.34 * sunGlint);
-      onLight += vec3(0.70, 0.85, 1.0) * wetReflect;
+      float topSheen = 1.0 - smoothstep(0.0, 0.36, surfDepth);
+      float bareFactor = mix(1.18, 0.68, min(wallVeg / 60.0, 1.0));
+      float sunGlint = pow(max(cos(sunAngle), 0.20), 1.35) * lightIntensity;
+      float wetReflect = wetness * topSheen * bareFactor * (0.06 + 0.20 * sunGlint);
+      onLight += vec3(0.72, 0.84, 0.98) * wetReflect;
 
-      // Real standing puddles pooled in flatter terrain basins where SURF_RUNOFF collected
-      float flatFactor = 1.0 - smoothstep(0.14, 0.54, slopeSteep);
-      float puddleSupply = smoothstep(0.025, 0.28, surfRunoff) * 1.15 + smoothstep(20.0, 50.0, water[SOIL_MOISTURE]) * 0.55;
-      float puddleMaskRaw = clamp(puddleSupply, 0.0, 1.0) * flatFactor * (1.0 - smoothstep(0.0, 0.70, surfDepth));
-      if (puddleMaskRaw > 0.02) {
-        float basinNoise = texture(noiseTex, vec2(fragCoord.x * 0.036, 0.19)).r;
-        float puddleField = basinNoise + puddleMaskRaw * 0.68;
-        float soakedRim = smoothstep(0.10, 0.30, puddleField) * (1.0 - smoothstep(0.30, 0.60, puddleField)) * puddleMaskRaw;
-        col *= mix(1.0, 0.56, soakedRim * 0.88);
-        float puddleMask = smoothstep(0.18, 0.52, puddleField) * puddleMaskRaw;
-        if (puddleMask > 0.01) {
-          float waterDepthGrad = smoothstep(0.0, 0.46, surfDepth);
-          vec3 puddleDeep = mix(vec3(0.08, 0.20, 0.36), vec3(0.22, 0.44, 0.66), clamp(lightIntensity, 0.0, 1.0));
-          vec3 puddleSky = mix(vec3(0.24, 0.44, 0.68), vec3(0.60, 0.80, 0.98), clamp(lightIntensity, 0.0, 1.0));
-          vec3 puddleCol = mix(puddleSky, puddleDeep, waterDepthGrad * 0.55);
-          float ripple = 0.0;
-          if (airRainAbove > 0.003) {
-            float rt = mod(iterNum, 4096.0) * 0.24;
-            float r1 = sin(fragCoord.x * 11.5 - rt + basinNoise * 16.0) * sin(fragCoord.x * 6.2 + rt * 0.91);
-            float r2 = sin(fragCoord.x * 18.0 + rt * 1.15 + basinNoise * 9.0);
-            ripple = smoothstep(0.28, 0.90, r1 * 0.72 + r2 * 0.28) * smoothstep(0.003, 0.065, airRainAbove);
-          }
-          float slowShimmer = sin(fragCoord.x * 4.5 + mod(iterNum, 4096.0) * 0.04) * 0.04 + 0.04;
-          col = mix(col, puddleCol, puddleMask * 0.92);
-          onLight += vec3(0.80, 0.92, 1.0) * puddleMask * (0.18 + 0.34 * lightIntensity + ripple * 0.44 + slowShimmer);
-        }
-      }
-
-      // Subtle natural wet sheen hugging the curved slope contour (zero vertical streaks cutting into soil)
+      // Subtle natural damp film hugging sloped wet rock/soil contours
       float slopeAbs = abs(slopeDir);
-      if (slopeAbs > 0.10 && surfRunoff > 0.025 && surfDepth < 0.26) {
+      if (slopeAbs > 0.10 && surfRunoff > 0.03 && surfDepth < 0.24) {
         float tFlow = mod(iterNum, 4096.0);
         float downhill = fragCoord.x * sign(slopeDir);
         float flowNoise = texture(noiseTex, vec2(fragCoord.x * 0.14, surfDepth * 0.45 + 0.61)).r;
-        float speedScale = mix(0.18, 0.36, smoothstep(0.10, 0.70, slopeAbs));
+        float speedScale = mix(0.16, 0.34, smoothstep(0.10, 0.70, slopeAbs));
         float wave = 0.5 + 0.5 * sin(downhill * 4.5 - surfDepth * 10.0 - tFlow * speedScale + flowNoise * 6.28318);
-        float filmMask = (1.0 - smoothstep(0.0, 0.22, surfDepth)) * smoothstep(0.025, 0.22, surfRunoff) * smoothstep(0.10, 0.58, slopeAbs);
+        float filmMask = (1.0 - smoothstep(0.0, 0.20, surfDepth)) * smoothstep(0.03, 0.26, surfRunoff) * smoothstep(0.10, 0.58, slopeAbs);
         float sheen = filmMask * mix(0.35, 1.0, wave);
-        col = mix(col, col * 0.82 + vec3(0.12, 0.20, 0.30), sheen * 0.42);
-        onLight += vec3(0.68, 0.82, 0.96) * sheen * (0.04 + 0.12 * lightIntensity);
+        col = mix(col, col * 0.86 + vec3(0.10, 0.18, 0.26), sheen * 0.36);
+        onLight += vec3(0.68, 0.82, 0.96) * sheen * (0.03 + 0.10 * lightIntensity);
       }
     }
   }
@@ -603,7 +576,7 @@ bool evalSmoothTerrainHeight(vec2 fCoord, ivec4 wCenter, out float outH, out flo
     vec2 nUv = wrapSimUv(vec2((cx + float(k)) * texelSize.x, cy * texelSize.y));
     ivec4 nw = texture(wallTex, nUv);
     if (nw[TYPE] == WALLTYPE_WATER || nw[VERT_DISTANCE] < -60 || nw[VERT_DISTANCE] > 60) {
-      float fallback = (nw[TYPE] == WALLTYPE_WATER) ? max(h0 - 0.5, 1.0 - float(nw[VERT_DISTANCE])) : h0;
+      float fallback = (nw[TYPE] == WALLTYPE_WATER) ? min(h0 - 0.22, HYDRO_SEA_BASE - float(nw[VERT_DISTANCE])) : h0;
       hs[k + 2] = clamp(fallback, h0 - 4.0, h0 + 4.0);
     } else if (nw[TYPE] == WALLTYPE_RUNWAY) {
       hs[k + 2] = clamp(1.0 - float(nw[VERT_DISTANCE]), h0 - 2.0, h0 + 2.0);
@@ -837,66 +810,124 @@ void main()
         }
         break;
       }
-      case WALLTYPE_WATER:
+      case WALLTYPE_WATER: {
+        // Live coupled shallow-water hydrology state for this lake / sea / river column
+        float cxW = floor(fragCoord.x) + 0.5;
+        vec4 hyC = sanitizeVec4(texture(hydroTex, vec2(fract(cxW * texelSize.x), 0.5)), vec4(0.0));
+        vec4 hyL = sanitizeVec4(texture(hydroTex, vec2(fract((cxW - 1.0) * texelSize.x), 0.5)), hyC);
+        vec4 hyR = sanitizeVec4(texture(hydroTex, vec2(fract((cxW + 1.0) * texelSize.x), 0.5)), hyC);
+        float tW = fract(fragCoord.x);
+        float hydroSurge = (tW < 0.5) ? mix(hyL[HYDRO_DEPTH], hyC[HYDRO_DEPTH], tW + 0.5) : mix(hyC[HYDRO_DEPTH], hyR[HYDRO_DEPTH], tW - 0.5);
+        float hydroVel = (tW < 0.5) ? mix(hyL[HYDRO_VEL], hyC[HYDRO_VEL], tW + 0.5) : mix(hyC[HYDRO_VEL], hyR[HYDRO_VEL], tW - 0.5);
+        float hydroTurb = clamp((tW < 0.5) ? mix(hyL[HYDRO_TURB], hyC[HYDRO_TURB], tW + 0.5) : mix(hyC[HYDRO_TURB], hyR[HYDRO_TURB], tW - 0.5), 0.0, 1.0);
 
-        // Precomputed values (tweak to taste)
-        // Frequencies
+        // Multi-octave directional wind & flow waves (zoom-adaptive LOD)
         const int numWaveComp = 5;
         const float freqs[numWaveComp] = float[numWaveComp](2.3, 3.7, 5.1, 7.6, 21.7);
-        // Amplitudes
-        const float amps[numWaveComp] = float[numWaveComp](0.05, 0.03, 0.02, 0.015, 0.004);
-        // Speeds
+        const float amps[numWaveComp] = float[numWaveComp](0.042, 0.026, 0.017, 0.012, 0.004);
         const float speeds[numWaveComp] = float[numWaveComp](0.006, 0.011, 0.018, 0.025, 0.05);
-        // Phases (in radians)
         const float phases[numWaveComp] = float[numWaveComp](1.2, 3.9, 0.7, 5.1, 3.1);
 
-        // Sum up the components
+        float tAnim = mod(iterNum, 4096.0);
         float waveSignalL = 0.0;
         float waveSignalR = 0.0;
-
+        float lodHigh = 1.0 - smoothstep(0.18, 0.65, cellPx);
         for (int i = 0; i < numWaveComp; i++) {
-          waveSignalL += sin(fragCoord.x * freqs[i] + iterNum * speeds[i] + phases[i]) * amps[i];
-          waveSignalR += sin(fragCoord.x * freqs[i] - iterNum * speeds[i] + phases[i]) * amps[i];
+          float lodW = (i >= 3) ? lodHigh : 1.0;
+          float ph = fragCoord.x * freqs[i] + phases[i];
+          waveSignalL += sin(ph + tAnim * speeds[i]) * amps[i] * lodW;
+          waveSignalR += sin(ph - tAnim * speeds[i]) * amps[i] * lodW;
         }
 
-        vec4 baseX0Yp = texture(baseTex, wrapSimUv(texCoordX0Yp));
-        float windSpeed = baseX0Yp[VX] * 10.;
+        vec2 uvAirW = wrapSimUv(vec2(texCoord.x, (floor(fragCoord.y) + 1.5 - float(wall[VERT_DISTANCE])) * texelSize.y));
+        vec4 baseAirW = sanitizeVec4(texture(baseTex, uvAirW), vec4(0.0));
+        vec4 waterAirW = sanitizeVec4(texture(waterTex, uvAirW), vec4(0.0));
+        float windSpeed = clamp(baseAirW[VX] * 10.0, -3.5, 3.5);
+        float rainAboveW = clamp(waterAirW[PRECIPITATION], 0.0, 2.0);
 
-        // combine based on wind direction
-        float waterLevel = 0.8 + waveSignalL * max(-windSpeed, 0.) + waveSignalR * max(windSpeed, 0.);
+        float flowWave = sin(fragCoord.x * 6.4 - hydroVel * tAnim * 0.25) * 0.016 * clamp(abs(hydroVel) * 2.5, 0.0, 1.0);
+        float rainWave = sin(fragCoord.x * 16.0 - tAnim * 0.28) * 0.008 * smoothstep(0.005, 0.08, rainAboveW) * lodHigh;
+        float waterLevel = HYDRO_SEA_BASE + clamp(hydroSurge, -0.22, 0.35) + waveSignalL * max(-windSpeed, 0.08) + waveSignalR * max(windSpeed, 0.08) + flowWave + rainWave;
 
-        if (wall[VERT_DISTANCE] == 0 && fract(fragCoord.y) > waterLevel) { // air
-          vec4 airColor = getAirColor(fragCoord + vec2(0., 0.5));
+        float localX = fract(fragCoord.x);
+        float localY = fract(fragCoord.y);
+        float waterAA = max(cellPx * 0.72, 0.012);
 
+        if (wall[VERT_DISTANCE] == 0 && localY > waterLevel + waterAA) { // air above calm/depressed wave trough
+          vec4 airColor = getAirColor(fragCoord + vec2(0.0, 0.5));
           opacity = airColor.a;
           color = airColor.rgb;
         } else {
-          color = vec3(0, 0.5, 1.0); // water
-        }
+          // Physical depth below the water surface in cells (0 at surface, deeper underground)
+          float subDepth = max(waterLevel - localY + float(-wall[VERT_DISTANCE]), 0.0);
 
-        // draw 45° slopes under water
-        ivec4 wallX0YmW = texture(wallTex, wrapSimUv(texCoordX0Ym));
-        float localX = fract(fragCoord.x);
-        float localY = fract(fragCoord.y);
+          // Sample true overlying sky/cloud light & color for authentic atmospheric reflection
+          float surfLitW = clamp(sanitizeFloat(texture(lightTex, uvAirW)[0], 0.0) / standardSunBrightness, 0.0, 4.0);
+          float depthLight = surfLitW * exp(-subDepth * 0.24);
+          lightIntensity = max(depthLight, lightIntensity * 0.45);
 
-        if (wallXmY0[DISTANCE] == 0 && wallXmY0[TYPE] != WALLTYPE_WATER && (fragCoord.y < 1. || wallX0YmW[TYPE] != WALLTYPE_WATER)) { // wall to the left and below
-          if (localX + localY < 1.0) {
-            opacity = 1.0;
+          // Beer-Lambert optical water coloration: clear coastal turquoise -> cerulean -> deep atmospheric navy
+          vec3 shallowCol = vec3(0.14, 0.46, 0.58);
+          vec3 midCol = vec3(0.07, 0.30, 0.52);
+          vec3 deepCol = vec3(0.03, 0.13, 0.28);
+          vec3 bodyCol = mix(shallowCol, midCol, smoothstep(0.0, 1.4, subDepth));
+          bodyCol = mix(bodyCol, deepCol, smoothstep(1.2, 6.0, subDepth));
+
+          // Subtle underwater sunlight caustic shimmer near the top 2 cells
+          float caustic = 0.0;
+          if (subDepth < 2.4 && surfLitW > 0.05) {
+            float cn = texture(noiseTex, vec2(fragCoord.x * 0.22 - tAnim * 0.004, subDepth * 0.35 + tAnim * 0.002)).r;
+            caustic = smoothstep(0.55, 0.92, cn) * (1.0 - smoothstep(0.0, 2.4, subDepth)) * clamp(surfLitW, 0.0, 1.2) * 0.20 * lodHigh;
+            bodyCol += vec3(0.12, 0.28, 0.36) * caustic;
+          }
+
+          // Sky, cloud & sunlight Fresnel reflection near the surface meniscus (restrained, natural, zero plastic gloss)
+          float surfBand = 1.0 - smoothstep(0.0, 0.32, subDepth);
+          vec3 skyReflCol = mix(vec3(0.18, 0.30, 0.46), vec3(0.56, 0.72, 0.88), clamp(surfLitW * 0.85, 0.0, 1.0));
+          float cloudAbove = clamp(waterAirW[CLOUD] * 0.65, 0.0, 1.0);
+          skyReflCol = mix(skyReflCol, vec3(0.72, 0.78, 0.86), cloudAbove * 0.55);
+          float rippleGlint = 0.5 + 0.5 * sin(fragCoord.x * 11.5 - tAnim * (0.09 + hydroVel * 0.18) + waveSignalR * 18.0);
+          float fresnel = surfBand * (0.28 + 0.24 * rippleGlint * lodHigh);
+          bodyCol = mix(bodyCol, skyReflCol, fresnel);
+
+          // Shoreline coastal foam & wind/rain crests
+          bool adjLeftLand = (wallXmY0[DISTANCE] == 0 && wallXmY0[TYPE] != WALLTYPE_WATER);
+          bool adjRightLand = (wallXpY0[DISTANCE] == 0 && wallXpY0[TYPE] != WALLTYPE_WATER);
+          float shoreDist = min(adjLeftLand ? localX : 1.0, adjRightLand ? (1.0 - localX) : 1.0);
+          float shoreFoam = (1.0 - smoothstep(0.0, 0.38, shoreDist)) * surfBand * (0.35 + 0.55 * hydroTurb + 0.25 * clamp(abs(windSpeed) * 0.5, 0.0, 1.0));
+          float rainRippleFlash = smoothstep(0.006, 0.12, rainAboveW) * surfBand * smoothstep(0.45, 0.92, sin(fragCoord.x * 19.0 + tAnim * 0.32) * 0.5 + 0.5) * 0.32 * lodHigh;
+          float foamAmt = clamp(shoreFoam + hydroTurb * surfBand * 0.38 + rainRippleFlash, 0.0, 0.82);
+          bodyCol = mix(bodyCol, vec3(0.84, 0.92, 0.97), foamAmt * 0.78);
+          onLight += vec3(0.72, 0.84, 0.96) * (surfBand * (0.05 + 0.14 * clamp(surfLitW, 0.0, 1.2) * pow(max(cos(sunAngle), 0.18), 1.3)) + foamAmt * 0.08);
+
+          // Refracted underwater coastal beach/seabed slopes (45 deg) seen through translucent shallow water!
+          ivec4 wallX0YmW = texture(wallTex, wrapSimUv(texCoordX0Ym));
+          float refractOff = sin(fragCoord.x * 5.0 + tAnim * 0.05) * 0.035 * lodHigh;
+          bool hitLeftBed = (adjLeftLand && (fragCoord.y < 1.0 || wallX0YmW[TYPE] != WALLTYPE_WATER) && (localX + localY + refractOff < 1.0));
+          bool hitRightBed = (adjRightLand && (fragCoord.y < 1.0 || wallX0YmW[TYPE] != WALLTYPE_WATER) && (localY - localX + refractOff < 0.0));
+          if (hitLeftBed || hitRightBed) {
             water = texture(waterTex, bndUv);
-            color = getWallColor(float(-wall[VERT_DISTANCE]) - localY);
+            vec3 bedCol = getWallColor(float(-wall[VERT_DISTANCE]) - localY);
+            // Sandy coastal bed gently darkened & tinted by shallow overlying water
+            float waterAbsorb = 1.0 - exp(-subDepth * 0.85);
+            bodyCol = mix(bedCol * 0.76, bodyCol, clamp(waterAbsorb * 0.78 + 0.18, 0.0, 0.95));
             shadowLight = minShadowLight;
           }
-        }
-        if (wallXpY0[DISTANCE] == 0 && wallXpY0[TYPE] != WALLTYPE_WATER && (fragCoord.y < 1. || wallX0YmW[TYPE] != WALLTYPE_WATER)) { // wall to the right and below
-          if (localY - localX < 0.0) {
+
+          // Anti-aliased surface edge transition into overlying air
+          if (wall[VERT_DISTANCE] == 0 && localY > waterLevel - waterAA) {
+            float wMask = 1.0 - smoothstep(waterLevel - waterAA, waterLevel + waterAA, localY);
+            vec4 airColor = getAirColor(fragCoord + vec2(0.0, 0.5));
+            color = mix(airColor.rgb, bodyCol, wMask);
+            opacity = mix(airColor.a, 1.0, wMask);
+          } else {
+            color = bodyCol;
             opacity = 1.0;
-            water = texture(waterTex, bndUv);
-            color = getWallColor(float(-wall[VERT_DISTANCE]) - localY);
-            shadowLight = minShadowLight;
           }
         }
 
         break;
+      }
       }
     } else { // air
 
@@ -1234,6 +1265,198 @@ void main()
                 }
               }
             }
+          }
+        }
+      }
+    }
+
+    // Unified Dynamic Surface Water Renderer (puddles, filled valleys, overflowing basins, mountain streams, waterfalls & rising lakes)
+    // Driven 100% by the conservative 1D shallow-water hydrology engine (hydroTex) — zero fake overlays, zero mountain/building clipping!
+    if (origVertDist >= -2 && origVertDist <= 16) {
+      float cxH = floor(fragCoord.x) + 0.5;
+      float tH = origLocalX;
+      vec4 hyC = sanitizeVec4(texture(hydroTex, vec2(fract(cxH * texelSize.x), 0.5)), vec4(0.0));
+      vec4 hyL = sanitizeVec4(texture(hydroTex, vec2(fract((cxH - 1.0) * texelSize.x), 0.5)), hyC);
+      vec4 hyR = sanitizeVec4(texture(hydroTex, vec2(fract((cxH + 1.0) * texelSize.x), 0.5)), hyC);
+
+      float hL_raw = max(hyL[HYDRO_DEPTH], 0.0);
+      float hC_raw = max(hyC[HYDRO_DEPTH], 0.0);
+      float hR_raw = max(hyR[HYDRO_DEPTH], 0.0);
+      float maxLocalH = max(hC_raw, max(hL_raw, hR_raw));
+
+      if (maxLocalH > 0.0025) {
+        int bedIC = clamp(int(floor(hyC[HYDRO_BED] + 0.5)), 0, int(resolution.y) - 1);
+        int bedIL = clamp(int(floor(hyL[HYDRO_BED] + 0.5)), 0, int(resolution.y) - 1);
+        int bedIR = clamp(int(floor(hyR[HYDRO_BED] + 0.5)), 0, int(resolution.y) - 1);
+
+        ivec4 wSurfC = texture(wallTex, wrapSimUv(vec2(cxH * texelSize.x, (float(bedIC) + 0.5) * texelSize.y)));
+        ivec4 wSurfL = texture(wallTex, wrapSimUv(vec2((cxH - 1.0) * texelSize.x, (float(bedIL) + 0.5) * texelSize.y)));
+        ivec4 wSurfR = texture(wallTex, wrapSimUv(vec2((cxH + 1.0) * texelSize.x, (float(bedIR) + 0.5) * texelSize.y)));
+
+        bool isSeaC = (wSurfC[TYPE] == WALLTYPE_WATER);
+        bool isSeaL = (wSurfL[TYPE] == WALLTYPE_WATER);
+        bool isSeaR = (wSurfR[TYPE] == WALLTYPE_WATER);
+
+        // Free-surface world Y elevations for each adjacent column
+        float bedC_top = float(bedIC) + (isSeaC ? HYDRO_SEA_BASE : 1.0);
+        float bedL_top = float(bedIL) + (isSeaL ? HYDRO_SEA_BASE : 1.0);
+        float bedR_top = float(bedIR) + (isSeaR ? HYDRO_SEA_BASE : 1.0);
+
+        float etaL = bedL_top + hL_raw;
+        float etaC = bedC_top + hC_raw;
+        float etaR = bedR_top + hR_raw;
+
+        // Exact bare ground Y in world cell coordinates (prevents any clipping into curved terrain!)
+        float groundWorldY = hasSmoothTerrain
+          ? (floor(fragCoord.y) + smoothH)
+          : (float(bedIC) + 1.0);
+
+        // Continuity gates: never interpolate depth or water level across sheer vertical cliff jumps (> 2 cells)
+        float connL = 1.0 - smoothstep(1.1, 2.5, abs(bedL_top - bedC_top));
+        float connR = 1.0 - smoothstep(1.1, 2.5, abs(bedR_top - bedC_top));
+        float surfContL = (1.0 - smoothstep(0.75, 2.0, abs(etaL - etaC))) * (1.0 - smoothstep(1.4, 3.0, abs(bedL_top - bedC_top)));
+        float surfContR = (1.0 - smoothstep(0.75, 2.0, abs(etaR - etaC))) * (1.0 - smoothstep(1.4, 3.0, abs(bedR_top - bedC_top)));
+
+        float hL_eff = mix(hC_raw, hL_raw, connL);
+        float hR_eff = mix(hC_raw, hR_raw, connR);
+        float hInterp = (tH < 0.5) ? mix(hL_eff, hC_raw, tH + 0.5) : mix(hC_raw, hR_eff, tH - 0.5);
+        float uInterp = (tH < 0.5) ? mix(mix(hyC[HYDRO_VEL], hyL[HYDRO_VEL], connL), hyC[HYDRO_VEL], tH + 0.5)
+                                   : mix(hyC[HYDRO_VEL], mix(hyC[HYDRO_VEL], hyR[HYDRO_VEL], connR), tH - 0.5);
+        float turbInterp = clamp((tH < 0.5) ? mix(mix(hyC[HYDRO_TURB], hyL[HYDRO_TURB], connL), hyC[HYDRO_TURB], tH + 0.5)
+                                            : mix(hyC[HYDRO_TURB], mix(hyC[HYDRO_TURB], hyR[HYDRO_TURB], connR), tH - 0.5), 0.0, 1.0);
+
+        // Only interpolate flat free-surface with connected wet neighbors so cliff tops or dry hills never pull the waterline upward
+        float wWetL = smoothstep(0.002, 0.025, hL_raw) * surfContL;
+        float wWetR = smoothstep(0.002, 0.025, hR_raw) * surfContR;
+        float etaTargetL = mix(etaC, etaL, wWetL);
+        float etaTargetR = mix(etaC, etaR, wWetR);
+        float etaInterp = (tH < 0.5) ? mix(etaTargetL, etaC, tH + 0.5) : mix(etaC, etaTargetR, tH - 0.5);
+
+        float slopeMag = 0.5 * abs(float(bedIR - bedIL));
+        float slopeSigned = 0.5 * float(bedIL - bedIR);
+        bool isUrbanC = (wSurfC[TYPE] == WALLTYPE_URBAN || wSurfC[TYPE] == WALLTYPE_INDUSTRIAL);
+        bool isRunwayC = (wSurfC[TYPE] == WALLTYPE_RUNWAY);
+        bool isCoastalC = !isSeaC && (isSeaL || isSeaR);
+
+        // Seamless blend: flat horizontal surface in filled depressions/valleys/lakes, contour-hugging stream/waterfall on steep mountain slopes
+        float poolRegime = isSeaC ? 1.0 : clamp(smoothstep(0.05, 0.30, hInterp) * (1.0 - smoothstep(0.45, 1.35, slopeMag) * 0.65), 0.0, 1.0);
+        float slopedTopY = groundWorldY + hInterp;
+        float waterTopWorldY = (hC_raw > 0.0025 || (connL * hL_raw + connR * hR_raw) > 0.0025)
+          ? mix(slopedTopY, max(etaInterp, groundWorldY), poolRegime)
+          : groundWorldY;
+
+        // Exact lake-to-bank shoreline lap: when an adjacent filled basin's horizontal surface intersects this sloping bank column, meet the curved terrain cleanly with zero notch
+        if (!isSeaC && hC_raw < 0.02) {
+          if (hL_raw > 0.025 && etaL > groundWorldY && etaL <= bedC_top + 0.65) {
+            waterTopWorldY = max(waterTopWorldY, etaL);
+          }
+          if (hR_raw > 0.025 && etaR > groundWorldY && etaR <= bedC_top + 0.65) {
+            waterTopWorldY = max(waterTopWorldY, etaR);
+          }
+        }
+
+        // Physical surface ripple displacement (natural multi-frequency organic waves driven by flow velocity u, wind, rainfall & zoom-adaptive LOD)
+        float tAnimW = mod(iterNum, 4096.0);
+        float lodHighW = 1.0 - smoothstep(0.18, 0.65, cellPx);
+        vec2 uvAirH = wrapSimUv(vec2(cxH * texelSize.x, (float(min(bedIC + 1, int(resolution.y) - 1)) + 0.5) * texelSize.y));
+        vec4 airWaterH = sanitizeVec4(texture(waterTex, uvAirH), vec4(0.0));
+        vec4 airBaseH = sanitizeVec4(texture(baseTex, uvAirH), vec4(0.0));
+        float rainAboveH = clamp(airWaterH[PRECIPITATION], 0.0, 2.0);
+        float windH = clamp(airBaseH[VX], -MAX_VEL, MAX_VEL);
+
+        float flowAdv = (uInterp * 3.8 + windH * 2.2) * tAnimW * 0.06;
+        float rip1 = sin(fragCoord.x * 1.73 - flowAdv) * 0.0075 + sin(fragCoord.x * 3.17 + flowAdv * 0.72 + 1.4) * 0.0042;
+        float rip2 = sin(fragCoord.x * 6.85 - tAnimW * (0.11 + abs(uInterp) * 0.20) + 0.8) * 0.0025 * lodHighW;
+        float rainRip = sin(fragCoord.x * 15.3 - tAnimW * 0.30) * 0.0045 * smoothstep(0.006, 0.09, rainAboveH) * lodHighW;
+        float waveAmp = smoothstep(0.008, 0.09, max(waterTopWorldY - groundWorldY, 0.0)) * (0.45 + 0.75 * turbInterp + abs(windH) * 2.2);
+        float effWaterTopY = waterTopWorldY + (rip1 + rip2 + rainRip) * clamp(waveAmp, 0.0, 1.25);
+
+        float localWaterDepth = max(effWaterTopY - groundWorldY, 0.0);
+        float waterAA = max(cellPx * 0.72, 0.010);
+
+        // Render strictly between terrain surface and water free surface (and for sea cells, strictly above baseline top y >= bedIC + 1.0)
+        float minRenderY = isSeaC ? (float(bedIC) + 1.0 - waterAA) : (groundWorldY - terrainAA);
+        if (localWaterDepth > 0.0025 && fragCoord.y >= minRenderY && fragCoord.y <= effWaterTopY + waterAA) {
+          float bottomMask = isSeaC
+            ? smoothstep(float(bedIC) + 1.0 - waterAA, float(bedIC) + 1.0 + waterAA * 0.5, fragCoord.y)
+            : smoothstep(groundWorldY - terrainAA, groundWorldY + terrainAA * 0.45, fragCoord.y);
+          float topMask = 1.0 - smoothstep(max(effWaterTopY - waterAA, groundWorldY), effWaterTopY + waterAA, fragCoord.y);
+          float wRegionMask = clamp(bottomMask * topMask, 0.0, 1.0);
+
+          if (wRegionMask > 0.01) {
+            float subDepth = max(effWaterTopY - fragCoord.y, 0.0);
+            float vegF = clamp(float(wSurfC[VEGETATION]) / 127.0, 0.0, 1.0);
+            bool isMountainRock = (wSurfC[TYPE] == WALLTYPE_LAND) && (slopeMag > 0.52 || (float(bedIC) > resolution.y * 0.28 && vegF < 0.16));
+            bool isDesertBed = (wSurfC[TYPE] == WALLTYPE_LAND) && !isMountainRock && !isCoastalC && (vegF < 0.12);
+
+            // Sample real sunlight & overlying sky/cloud brightness above the water surface
+            float airLitY = (max(effWaterTopY, float(bedIC) + 1.0) + 1.0) * texelSize.y;
+            float sLitL = sanitizeFloat(texture(lightTex, wrapSimUv(vec2((cxH - 1.0) * texelSize.x, airLitY)))[0], 0.0);
+            float sLitC = sanitizeFloat(texture(lightTex, wrapSimUv(vec2(cxH * texelSize.x, airLitY)))[0], 0.0);
+            float sLitR = sanitizeFloat(texture(lightTex, wrapSimUv(vec2((cxH + 1.0) * texelSize.x, airLitY)))[0], 0.0);
+            float wSunLit = clamp(((tH < 0.5) ? mix(sLitL, sLitC, tH + 0.5) : mix(sLitC, sLitR, tH - 0.5)) / standardSunBrightness, 0.0, 4.0);
+
+            // Environment-specific natural optical water colors (Beer-Lambert depth gradient)
+            vec3 colShallow = vec3(0.16, 0.42, 0.54);
+            vec3 colDeep = vec3(0.05, 0.20, 0.36);
+            if (isMountainRock) {
+              // Crisp alpine mountain streams & glacial cascades
+              colShallow = vec3(0.20, 0.52, 0.64);
+              colDeep = vec3(0.06, 0.26, 0.44);
+            } else if (isDesertBed) {
+              // Desert flash flood carrying sandy/earthy silt
+              float silt = clamp(0.35 + turbInterp * 0.55, 0.0, 0.85);
+              colShallow = mix(vec3(0.22, 0.44, 0.52), vec3(0.42, 0.36, 0.26), silt);
+              colDeep = mix(vec3(0.09, 0.22, 0.34), vec3(0.24, 0.20, 0.14), silt * 0.8);
+            } else if (isUrbanC || isRunwayC) {
+              // Cool muted asphalt/street drainage water
+              colShallow = vec3(0.14, 0.28, 0.38);
+              colDeep = vec3(0.06, 0.14, 0.24);
+            } else if (isCoastalC || isSeaC) {
+              // Clear coastal turquoise-to-cerulean
+              colShallow = vec3(0.14, 0.48, 0.60);
+              colDeep = vec3(0.04, 0.22, 0.42);
+            } else {
+              // Plains / soil basins: slightly earthy when turbid, clearer blue-teal as settled depth grows
+              float muddy = clamp(turbInterp * 0.45 * (1.0 - smoothstep(0.35, 1.5, localWaterDepth)), 0.0, 0.45);
+              colShallow = mix(vec3(0.16, 0.40, 0.50), vec3(0.30, 0.32, 0.25), muddy);
+              colDeep = vec3(0.05, 0.21, 0.36);
+            }
+
+            vec3 waterBodyCol = mix(colShallow, colDeep, smoothstep(0.0, 1.8, subDepth));
+
+            // Natural sky, cloud & atmospheric Fresnel reflection near the surface
+            float surfBand = 1.0 - smoothstep(0.0, min(0.26, max(localWaterDepth * 0.65, 0.06)), subDepth);
+            vec3 skyTint = mix(vec3(0.18, 0.30, 0.46), vec3(0.56, 0.72, 0.88), clamp(wSunLit * 0.85, 0.0, 1.0));
+            float cloudCoverH = clamp(airWaterH[CLOUD] * 0.70, 0.0, 1.0);
+            skyTint = mix(skyTint, vec3(0.74, 0.80, 0.86), cloudCoverH * 0.55);
+            float rippleSheen = 0.5 + 0.5 * sin(fragCoord.x * 12.0 - tAnimW * (0.10 + uInterp * 0.22));
+            float reflWeight = surfBand * (0.28 + 0.22 * rippleSheen * lodHighW);
+            waterBodyCol = mix(waterBodyCol, skyTint, reflWeight);
+
+            // Waterfalls, steep rapids, and plunge-pool aerated whitewater foam
+            float flowSpeed = abs(uInterp);
+            float cascadeFactor = clamp(slopeMag * 0.85 * smoothstep(0.05, 0.42, flowSpeed) + turbInterp * 0.75, 0.0, 1.0);
+            float foamTex = texture(noiseTex, vec2(fragCoord.x * 0.35 - tAnimW * (0.012 + uInterp * 0.03), subDepth * 0.55 - tAnimW * 0.025 * slopeMag)).r;
+            float waterfallStreaks = smoothstep(0.32, 0.82, foamTex + cascadeFactor * 0.48) * cascadeFactor * (0.45 + 0.55 * surfBand);
+            float rainRingFoam = smoothstep(0.008, 0.12, rainAboveH) * surfBand * smoothstep(0.52, 0.94, sin(fragCoord.x * 22.0 + tAnimW * 0.35) * 0.5 + 0.5) * 0.32 * lodHighW;
+            float foamMix = clamp(waterfallStreaks * 0.85 + rainRingFoam, 0.0, 0.88);
+            waterBodyCol = mix(waterBodyCol, vec3(0.86, 0.93, 0.98), foamMix);
+
+            // Beer-Lambert depth-dependent transparency (crystal-clear shallow puddles -> deeper translucent basins)
+            float opticalDepth = localWaterDepth * 1.45 + subDepth * 1.25;
+            float baseTransp = clamp(1.0 - exp(-opticalDepth * 1.95), 0.26, 0.94);
+            float finalWaterAlpha = clamp(wRegionMask * max(baseTransp, foamMix * 0.82), 0.0, 0.96);
+
+            // Subtle underwater refraction darkening of submerged terrain/air color beneath clear shallows
+            vec3 underCol = color * mix(1.0, 0.72, wRegionMask * (1.0 - baseTransp * 0.65));
+            float newOpW = 1.0 - (1.0 - opacity) * (1.0 - finalWaterAlpha);
+            color = (underCol * opacity * (1.0 - finalWaterAlpha) + waterBodyCol * finalWaterAlpha) / max(newOpW, 1e-4);
+            opacity = newOpW;
+
+            float waterLight = clamp(wSunLit, 0.0, 4.0) * exp(-subDepth * 0.22);
+            lightIntensity = mix(lightIntensity, waterLight, finalWaterAlpha * 0.85);
+            onLight += vec3(0.74, 0.86, 0.98) * finalWaterAlpha * (surfBand * (0.04 + 0.14 * clamp(wSunLit, 0.0, 1.2) * pow(max(cos(sunAngle), 0.18), 1.35)) + foamMix * 0.08);
           }
         }
       }

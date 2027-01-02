@@ -572,6 +572,7 @@ var iterNum = 0;
 // global framebuffers for measurements
 var frameBuff_0;
 var lightFrameBuff_0;
+var hydroFrameBuff_0;
 
 var dryLapse;
 
@@ -1305,6 +1306,7 @@ class Weatherstation
   #snowHeight = 0;   // cm
   #surfGlaze = 0;    // mm glaze ice on surface
   #surfHail = 0;     // hail accumulation on surface
+  #hydroDepth = 0;   // surface water depth in simulation cells
   #airQuality = 0;   // AQI
   #waterTemperature = 0;
 
@@ -1322,6 +1324,7 @@ class Weatherstation
   #waterBuf = new Float32Array(2 * 4);
   #phaseBuf = new Float32Array(2 * 4);
   #lightBuf = new Float32Array(4);
+  #hydroBuf = new Float32Array(4);
 
 
   constructor(xIn, yIn)
@@ -1608,6 +1611,15 @@ class Weatherstation
       this.#groundTemp = (waterTextureValues[1] > 150.0 && waterTextureValues[1] < 400.0) ? KtoC(waterTextureValues[1]) : this.#temperature;
       this.#surfGlaze = Math.max(0.0, phaseValues[0]);
       this.#surfHail = Math.max(0.0, phaseValues[2]);
+      if (typeof hydroFrameBuff_0 !== 'undefined' && hydroFrameBuff_0 != null) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, hydroFrameBuff_0);
+        gl.readBuffer(gl.COLOR_ATTACHMENT0);
+        gl.readPixels(this.#x, 0, 1, 1, gl.RGBA, gl.FLOAT, this.#hydroBuf);
+        this.#hydroDepth = Number.isFinite(this.#hydroBuf[0]) ? Math.max(0.0, this.#hydroBuf[0]) : 0.0;
+        gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuff_0);
+      } else {
+        this.#hydroDepth = 0.0;
+      }
 
       if (!this.#isOnLand) {
         this.clearChart();
@@ -1883,12 +1895,12 @@ class Weatherstation
         ? (Math.round(altM * 3.28084) + ' ft')
         : (Math.round(altM) + ' m');
       c.fillStyle = '#e2e8f0';
-      c.fillText(printVelocity(this.#velocity), 9, 43);
+      c.fillText(printVelocity(this.#velocity), 9, 45);
       c.save();
       c.textAlign = 'right';
-      c.font = '10.5px Arial';
+      c.font = '10px Arial';
       c.fillStyle = '#e2e8f0';
-      c.fillText('Alt ' + altStr, w - 9, 43);
+      c.fillText('Alt ' + altStr, w - 9, (pt !== 'NONE') ? 47 : 45);
       c.restore();
 
       // Show live precipitation type & intensity meter bar from actual simulation textures
@@ -1928,11 +1940,11 @@ class Weatherstation
         const intensityNorm = clamp(this.#precip / 0.45, 0.12, 1.0);
         c.fillStyle = txtCol;
         c.font = '9.5px Arial';
-        c.fillText(typeLabel, 78, 30);
+        c.fillText(typeLabel, 78, 29);
         c.fillStyle = 'rgba(148, 163, 184, 0.28)';
-        c.fillRect(78, 34, 54, 4);
+        c.fillRect(78, 32, 54, 3);
         c.fillStyle = barCol;
-        c.fillRect(78, 34, Math.max(4, Math.round(54 * intensityNorm)), 4);
+        c.fillRect(78, 32, Math.max(4, Math.round(54 * intensityNorm)), 3);
       } else if (this.#isOnLand && this.#groundTemp > -80.0) {
         // Show distinct ground temp vs air temp cleanly when on land
         c.fillStyle = '#cbd5e1';
@@ -1967,6 +1979,15 @@ class Weatherstation
         c.fillStyle = '#e9d5ff';
         c.font = '10px Arial';
         c.fillText('Hail', 88, 62);
+      } else if (this.#hydroDepth > 0.012) {
+        const wdMeters = this.#hydroDepth * 2.0; // human-scale hydrologic depth (1 cell ≈ 2.0 m flood/basin depth)
+        const wdStr = (guiControls.lengthUnit == 'LENGTH_UNIT_IMPERIAL')
+          ? ((wdMeters < 0.30) ? (wdMeters * 39.37).toFixed(0) + '"' : (wdMeters * 3.28084).toFixed(1) + 'ft')
+          : ((wdMeters < 1.0) ? Math.round(wdMeters * 100.0) + 'cm' : wdMeters.toFixed(1) + 'm');
+        wcsDrawCanvasGlyph(c, 'sea', 80, 58, 9.5, '#7dd3fc');
+        c.fillStyle = '#7dd3fc';
+        c.font = '10px Arial';
+        c.fillText(wdStr, 88, 62);
       }
     }
 
@@ -2392,7 +2413,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   await setLoadingBar();
 
   // Start fetching shader bundle + texture images immediately in background while UI initializes
-  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg45', {cache : 'no-store'})
+  const _preloadedShaderBundlePromise = fetch('shaders/bundle.json?v=physupg46', {cache : 'no-store'})
     .then((r) => r.ok ? r.json() : null)
     .catch(() => null);
   const _preloadedImagesPromise = Promise.all([
@@ -4502,6 +4523,11 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
 
   function setGuiUniforms()
   { // set all uniforms to new values
+    if (typeof hydroSurfaceProgram !== 'undefined' && uLoc_hydroSurf_landEvap) {
+      gl.useProgram(hydroSurfaceProgram);
+      gl.uniform1f(uLoc_hydroSurf_landEvap, guiControls.landEvaporation);
+      gl.uniform1f(uLoc_hydroSurf_waterEvap, guiControls.waterEvaporation);
+    }
     gl.useProgram(boundaryProgram);
     gl.uniform1f(gl.getUniformLocation(boundaryProgram, 'vorticity'), guiControls.vorticity);
     gl.uniform1f(gl.getUniformLocation(boundaryProgram, 'landEvaporation'), guiControls.landEvaporation);
@@ -4756,12 +4782,20 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       .onChange(function() {
         gl.useProgram(boundaryProgram);
         gl.uniform1f(gl.getUniformLocation(boundaryProgram, 'landEvaporation'), guiControls.landEvaporation);
+        if (uLoc_hydroSurf_landEvap) {
+          gl.useProgram(hydroSurfaceProgram);
+          gl.uniform1f(uLoc_hydroSurf_landEvap, guiControls.landEvaporation);
+        }
       })
       .name('Land Evaporation');
     water_folder.add(guiControls, 'waterEvaporation', 0.0, 0.0004, 0.00001)
       .onChange(function() {
         gl.useProgram(boundaryProgram);
         gl.uniform1f(gl.getUniformLocation(boundaryProgram, 'waterEvaporation'), guiControls.waterEvaporation);
+        if (uLoc_hydroSurf_waterEvap) {
+          gl.useProgram(hydroSurfaceProgram);
+          gl.uniform1f(uLoc_hydroSurf_waterEvap, guiControls.waterEvaporation);
+        }
       })
       .name('Lake / Sea Evaporation');
     water_folder.add(guiControls, 'evapHeat', 0.0, 5.0, 0.1)
@@ -5601,6 +5635,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   function startSimulation()
   {
     SETUP_MODE = false;
+    if (typeof stepHydrology === 'function') stepHydrology(baseTexture_1, waterTexture_1, wallTexture_1, precipPhaseTexture_1, lightTexture_0, true, true);
     gl.useProgram(postProcessingProgram);
     gl.uniform1f(gl.getUniformLocation(postProcessingProgram, 'exposure'), guiControls.exposure);
     if (isMobileDevice || window.innerWidth <= 960) {
@@ -6699,6 +6734,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     ['bloomBlurShader.frag', gl.FRAGMENT_SHADER],
     ['liquidGlassShader.frag', gl.FRAGMENT_SHADER],
     ['precipitationShader.frag', gl.FRAGMENT_SHADER],
+    ['hydroSurfaceShader.frag', gl.FRAGMENT_SHADER],
+    ['hydroFluxShader.frag', gl.FRAGMENT_SHADER],
   ];
 
   // Fetch any missing sources (0 extra requests when bundle.json loaded)
@@ -6755,6 +6792,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   const bloomBlurShader = _compiledShaders['bloomBlurShader.frag'];
   const liquidGlassShader = _compiledShaders['liquidGlassShader.frag'];
   const precipitationShader = _compiledShaders['precipitationShader.frag'];
+  const hydroSurfaceShader = _compiledShaders['hydroSurfaceShader.frag'];
+  const hydroFluxShader = _compiledShaders['hydroFluxShader.frag'];
 
   await loadingBar.set(55, 'Linking GPU programs...');
 
@@ -6782,6 +6821,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   const lightingProgram = _queueProgram('lighting', simVertexShader, lightingShader);
   const lightningLocationProgram = _queueProgram('lightningLocation', simVertexShader, lightningLocationShader);
   const setupProgram = _queueProgram('setup', simVertexShader, setupShader);
+  var hydroSurfaceProgram = _queueProgram('hydroSurface', postProcessingVertexShader, hydroSurfaceShader);
+  var hydroFluxProgram = _queueProgram('hydroFlux', postProcessingVertexShader, hydroFluxShader);
 
   const temperatureDisplayProgram = _queueProgram('temperatureDisplay', dispVertexShader, temperatureDisplayShader);
   const airQualityDisplayProgram = _queueProgram('airQualityDisplay', dispVertexShader, airQualityDisplayShader);
@@ -7206,6 +7247,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   const wallTexture_1 = gl.createTexture();
   const precipPhaseTexture_0 = gl.createTexture();
   const precipPhaseTexture_1 = gl.createTexture();
+  const hydroTexture_0 = gl.createTexture();
+  const hydroTexture_1 = gl.createTexture();
 
   const curlTexture = gl.createTexture();
   const vortForceTexture = gl.createTexture();
@@ -7231,6 +7274,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
 
   frameBuff_0 = gl.createFramebuffer(); // global for weather stations
   const frameBuff_1 = gl.createFramebuffer();
+  hydroFrameBuff_0 = gl.createFramebuffer();
+  const hydroFrameBuff_1 = gl.createFramebuffer();
 
   const curlFrameBuff = gl.createFramebuffer();
   const vortForceFrameBuff = gl.createFramebuffer();
@@ -7305,6 +7350,22 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
 
+    const _initHydro = new Float32Array(sim_res_x * 4);
+    for (let _hx = 0; _hx < sim_res_x; _hx++) _initHydro[_hx * 4 + 3] = -1.0;
+    gl.bindTexture(gl.TEXTURE_2D, hydroTexture_0);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, sim_res_x, 1, 0, gl.RGBA, gl.FLOAT, _initHydro);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    gl.bindTexture(gl.TEXTURE_2D, hydroTexture_1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, sim_res_x, 1, 0, gl.RGBA, gl.FLOAT, _initHydro);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
     lastSaveTime = new Date();
   }
 
@@ -7327,6 +7388,11 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT1, gl.TEXTURE_2D, waterTexture_1, 0);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT2, gl.TEXTURE_2D, wallTexture_1, 0);
   gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT3, gl.TEXTURE_2D, precipPhaseTexture_1, 0);
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, hydroFrameBuff_0);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, hydroTexture_0, 0);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, hydroFrameBuff_1);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, hydroTexture_1, 0);
 
   if (initialBaseTex == null) {
     const _zF = new Float32Array([ 0.0, 0.0, 0.0, 0.0 ]);
@@ -7709,6 +7775,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   gl.uniform1i(gl.getUniformLocation(boundaryProgram, 'precipDepositionTex'), 6);
   gl.uniform1i(gl.getUniformLocation(boundaryProgram, 'precipPhaseTex'), 7);
   gl.uniform1i(gl.getUniformLocation(boundaryProgram, 'precipTypeFeedbackTex'), 8);
+  gl.uniform1i(gl.getUniformLocation(boundaryProgram, 'hydroTex'), 9);
   gl.uniform2f(gl.getUniformLocation(boundaryProgram, 'resolution'), sim_res_x, sim_res_y);
   gl.uniform2f(gl.getUniformLocation(boundaryProgram, 'texelSize'), texelSizeX, texelSizeY);
   gl.uniform1f(gl.getUniformLocation(boundaryProgram, 'vorticity'),
@@ -7719,6 +7786,86 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   // gl.uniform1fv(gl.getUniformLocation(boundaryProgram, 'initial_T'), initial_T);
   gl.uniform4fv(gl.getUniformLocation(boundaryProgram, 'initial_Tv'), initial_T);
   gl.uniform1i(gl.getUniformLocation(boundaryProgram, 'allowCaves'), guiControls.allowCaves ? 1 : 0);
+
+  gl.useProgram(hydroSurfaceProgram);
+  gl.uniform1i(gl.getUniformLocation(hydroSurfaceProgram, 'hydroTex'), 0);
+  gl.uniform1i(gl.getUniformLocation(hydroSurfaceProgram, 'wallTex'), 1);
+  gl.uniform1i(gl.getUniformLocation(hydroSurfaceProgram, 'waterTex'), 2);
+  gl.uniform1i(gl.getUniformLocation(hydroSurfaceProgram, 'baseTex'), 3);
+  gl.uniform1i(gl.getUniformLocation(hydroSurfaceProgram, 'precipDepositionTex'), 4);
+  gl.uniform1i(gl.getUniformLocation(hydroSurfaceProgram, 'precipPhaseTex'), 5);
+  gl.uniform1i(gl.getUniformLocation(hydroSurfaceProgram, 'lightTex'), 6);
+  gl.uniform2f(gl.getUniformLocation(hydroSurfaceProgram, 'resolution'), sim_res_x, sim_res_y);
+  gl.uniform2f(gl.getUniformLocation(hydroSurfaceProgram, 'texelSize'), texelSizeX, texelSizeY);
+  gl.uniform1f(gl.getUniformLocation(hydroSurfaceProgram, 'dryLapse'), dryLapse);
+  var uLoc_hydroSurf_sunAngle = gl.getUniformLocation(hydroSurfaceProgram, 'sunAngle');
+  var uLoc_hydroSurf_landEvap = gl.getUniformLocation(hydroSurfaceProgram, 'landEvaporation');
+  var uLoc_hydroSurf_waterEvap = gl.getUniformLocation(hydroSurfaceProgram, 'waterEvaporation');
+  var uLoc_hydroSurf_iterNum = gl.getUniformLocation(hydroSurfaceProgram, 'iterNum');
+  var uLoc_hydroSurf_terrainDirty = gl.getUniformLocation(hydroSurfaceProgram, 'terrainDirty');
+  var uLoc_hydroSurf_resetHydro = gl.getUniformLocation(hydroSurfaceProgram, 'resetHydro');
+  gl.uniform1f(uLoc_hydroSurf_landEvap, guiControls.landEvaporation);
+  gl.uniform1f(uLoc_hydroSurf_waterEvap, guiControls.waterEvaporation);
+  gl.uniform1f(uLoc_hydroSurf_terrainDirty, 0.0);
+  gl.uniform1f(uLoc_hydroSurf_resetHydro, 0.0);
+
+  gl.useProgram(hydroFluxProgram);
+  gl.uniform1i(gl.getUniformLocation(hydroFluxProgram, 'hydroTex'), 0);
+  gl.uniform1i(gl.getUniformLocation(hydroFluxProgram, 'wallTex'), 1);
+  gl.uniform1i(gl.getUniformLocation(hydroFluxProgram, 'baseTex'), 2);
+  gl.uniform2f(gl.getUniformLocation(hydroFluxProgram, 'resolution'), sim_res_x, sim_res_y);
+  gl.uniform2f(gl.getUniformLocation(hydroFluxProgram, 'texelSize'), texelSizeX, texelSizeY);
+  var uLoc_hydroFlux_dt = gl.getUniformLocation(hydroFluxProgram, 'hydroDt');
+  gl.uniform1f(uLoc_hydroFlux_dt, 0.24);
+
+  function stepHydrology(srcBase, srcWater, srcWall, srcPhase, srcLight, terrainDirtyFlag, resetFlag)
+  {
+    gl.bindVertexArray(postProcessingVao);
+    gl.viewport(0, 0, sim_res_x, 1);
+
+    gl.useProgram(hydroSurfaceProgram);
+    gl.uniform1f(uLoc_hydroSurf_iterNum, iterNum);
+    gl.uniform1f(uLoc_hydroSurf_terrainDirty, terrainDirtyFlag ? 1.0 : 0.0);
+    gl.uniform1f(uLoc_hydroSurf_resetHydro, resetFlag ? 1.0 : 0.0);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, resetFlag ? hydroTexture_1 : hydroTexture_0);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, srcWall);
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, srcWater);
+    gl.activeTexture(gl.TEXTURE3);
+    gl.bindTexture(gl.TEXTURE_2D, srcBase);
+    gl.activeTexture(gl.TEXTURE4);
+    gl.bindTexture(gl.TEXTURE_2D, precipitationDepositionTexture);
+    gl.activeTexture(gl.TEXTURE5);
+    gl.bindTexture(gl.TEXTURE_2D, srcPhase);
+    gl.activeTexture(gl.TEXTURE6);
+    gl.bindTexture(gl.TEXTURE_2D, srcLight);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, resetFlag ? hydroFrameBuff_0 : hydroFrameBuff_1);
+    gl.drawBuffers([ gl.COLOR_ATTACHMENT0 ]);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    if (!resetFlag) {
+      // 5 conservative well-balanced shallow-water substeps (1 -> 0 -> 1 -> 0 -> 1 -> 0): always ends cleanly in hydroTexture_0!
+      gl.useProgram(hydroFluxProgram);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, srcWall);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, srcBase);
+      for (let _hs = 0; _hs < 5; _hs++) {
+        const readTex = (_hs % 2 === 0) ? hydroTexture_1 : hydroTexture_0;
+        const writeFbo = (_hs % 2 === 0) ? hydroFrameBuff_0 : hydroFrameBuff_1;
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, readTex);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, writeFbo);
+        gl.drawBuffers([ gl.COLOR_ATTACHMENT0 ]);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+    }
+
+    gl.bindVertexArray(fluidVao);
+    gl.viewport(0, 0, sim_res_x, sim_res_y);
+  }
 
   gl.useProgram(curlProgram);
   gl.uniform2f(gl.getUniformLocation(curlProgram, 'texelSize'), texelSizeX, texelSizeY);
@@ -7805,6 +7952,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   gl.uniform1i(gl.getUniformLocation(realisticDisplayProgram, 'lightningDataTex'), 8);
   gl.uniform1i(gl.getUniformLocation(realisticDisplayProgram, 'ambientLightTex'), 9);
   gl.uniform1i(gl.getUniformLocation(realisticDisplayProgram, 'precipPhaseTex'), 10);
+  gl.uniform1i(gl.getUniformLocation(realisticDisplayProgram, 'hydroTex'), 11);
   gl.uniform1f(gl.getUniformLocation(realisticDisplayProgram, 'dryLapse'), dryLapse);
   gl.uniform1f(gl.getUniformLocation(realisticDisplayProgram, 'cellHeight'), cellHeight);
 
@@ -7813,6 +7961,7 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
   gl.uniform1i(gl.getUniformLocation(precipitationProgram, 'waterTex'), 1);
   gl.uniform1i(gl.getUniformLocation(precipitationProgram, 'lightningDataTex'), 2);
   gl.uniform1i(gl.getUniformLocation(precipitationProgram, 'wallTex'), 3);
+  gl.uniform1i(gl.getUniformLocation(precipitationProgram, 'hydroTex'), 4);
   gl.uniform2f(gl.getUniformLocation(precipitationProgram, 'resolution'), sim_res_x, sim_res_y);
   gl.uniform2f(gl.getUniformLocation(precipitationProgram, 'texelSize'), texelSizeX, texelSizeY);
   gl.uniform1f(gl.getUniformLocation(precipitationProgram, 'dryLapse'), dryLapse);
@@ -8611,9 +8760,14 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
         gl.bindTexture(gl.TEXTURE_2D, precipPhaseTexture_1);
         gl.activeTexture(gl.TEXTURE8);
         gl.bindTexture(gl.TEXTURE_2D, precipTypeFeedbackTexture);
+        gl.activeTexture(gl.TEXTURE9);
+        gl.bindTexture(gl.TEXTURE_2D, hydroTexture_0);
         gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuff_0);
         gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3 ]);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        if (inputType >= 10 && inputType <= 16) {
+          stepHydrology(baseTexture_0, waterTexture_0, wallTexture_0, precipPhaseTexture_0, lightTexture_0, true, false);
+        }
 
         // Update lighting/emitted light immediately so newly painted terrain, clouds, or fire light up while paused
         gl.useProgram(lightingProgram);
@@ -8705,6 +8859,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
             gl.bindTexture(gl.TEXTURE_2D, precipPhaseTexture_1);
             gl.activeTexture(gl.TEXTURE8);
             gl.bindTexture(gl.TEXTURE_2D, precipTypeFeedbackTexture);
+            gl.activeTexture(gl.TEXTURE9);
+            gl.bindTexture(gl.TEXTURE_2D, hydroTexture_0);
 
 
             gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuff_0);
@@ -8726,6 +8882,9 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
             gl.bindFramebuffer(gl.FRAMEBUFFER, frameBuff_1);
             gl.drawBuffers([ gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2, gl.COLOR_ATTACHMENT3 ]);
             gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+            // Dynamic 1D shallow-water hydrology update (rainfall/snowmelt balance + 3 conservative flux substeps on sim_res_x x 1)
+            stepHydrology(baseTexture_1, waterTexture_1, wallTexture_1, precipPhaseTexture_1, lightTexture_0, (inputType >= 10 && inputType <= 16), false);
 
             // calc and apply pressure
             gl.useProgram(pressureProgram);
@@ -8809,6 +8968,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
               gl.bindTexture(gl.TEXTURE_2D, lightningDataTexture);
               gl.activeTexture(gl.TEXTURE3);
               gl.bindTexture(gl.TEXTURE_2D, wallTexture_1);
+              gl.activeTexture(gl.TEXTURE4);
+              gl.bindTexture(gl.TEXTURE_2D, hydroTexture_0);
 
               gl.bindVertexArray(srcVAO);
               gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, destTF);
@@ -9075,6 +9236,8 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       gl.bindTexture(gl.TEXTURE_2D, ambientLightFBOs[0].texture);
       gl.activeTexture(gl.TEXTURE10);
       gl.bindTexture(gl.TEXTURE_2D, dispPhaseTex);
+      gl.activeTexture(gl.TEXTURE11);
+      gl.bindTexture(gl.TEXTURE_2D, hydroTexture_0);
 
 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); // draw to hdr framebuffer
@@ -9456,6 +9619,10 @@ async function mainScript(initialBaseTex, initialWaterTex, initialWallTex, initi
       uLoc_sky_minShadowLight = gl.getUniformLocation(skyBackgroundDisplayProgram, 'minShadowLight');
     }
 
+    if (typeof uLoc_hydroSurf_sunAngle !== 'undefined' && uLoc_hydroSurf_sunAngle) {
+      gl.useProgram(hydroSurfaceProgram);
+      gl.uniform1f(uLoc_hydroSurf_sunAngle, solarZenithAngle);
+    }
     gl.useProgram(boundaryProgram);
     gl.uniform1f(uLoc_boundary_sunAngle, solarZenithAngle);
     gl.useProgram(lightingProgram);

@@ -27,6 +27,7 @@ uniform sampler2D baseTex;
 uniform sampler2D waterTex;
 uniform sampler2D lightningDataTex;
 uniform isampler2D wallTex;
+uniform sampler2D hydroTex;
 
 uniform vec2 resolution;
 uniform vec2 texelSize;
@@ -325,54 +326,67 @@ void main()
       bool hitSnowpack = false;
       vec2 hitSnowSurfUv = texCoord;
 
-      // Physical collision against BOTH 45-degree diagonal slopes AND the rising accumulated snowpack surface!
-      if (!hitWall && wallHere[VERT_DISTANCE] >= 1 && wallHere[VERT_DISTANCE] <= 4) {
+      // Physical collision against 45-degree slopes, rising accumulated snowpack, AND dynamic surface water bodies!
+      float hydroColH = max(sanitizeFloat(texture(hydroTex, vec2(fract(texCoord.x), 0.5))[HYDRO_DEPTH], 0.0), 0.0);
+      int maxCheckVert = max(4, int(ceil(hydroColH)) + 2);
+      if (!hitWall && wallHere[VERT_DISTANCE] >= 1 && wallHere[VERT_DISTANCE] <= maxCheckVert) {
         vec2 underUv = wrapSimUv(vec2(texCoord.x, texCoord.y - float(wallHere[VERT_DISTANCE]) * texelSize.y));
         ivec4 underWall = texture(wallTex, underUv);
-        if (underWall[DISTANCE] == 0 && underWall[VERT_DISTANCE] == 0 && underWall[TYPE] != WALLTYPE_WATER) {
-          vec4 underWater = sanitizeVec4(texture(waterTex, underUv), vec4(0.0));
+        if (underWall[DISTANCE] == 0 && underWall[VERT_DISTANCE] == 0) {
           float localX = fract(texCoord.x * resolution.x);
           float localY = fract(texCoord.y * resolution.y);
-          vec2 row1Uv = wrapSimUv(underUv + vec2(0.0, texelSize.y));
-          bool leftSlope = (texture(wallTex, wrapSimUv(row1Uv - vec2(texelSize.x, 0.0)))[DISTANCE] == 0);
-          bool rightSlope = (texture(wallTex, wrapSimUv(row1Uv + vec2(texelSize.x, 0.0)))[DISTANCE] == 0);
-          float bareSurfY = 0.0;
-          if (leftSlope && !rightSlope)
-            bareSurfY = 1.0 - localX;
-          else if (rightSlope && !leftSlope)
-            bareSurfY = localX;
-          else if (leftSlope && rightSlope)
-            bareSurfY = max(1.0 - localX, localX);
-
-          // Interpolate physical snow height with immediate surface neighbors (matches realisticDisplayShader exactly)
-          float snowC = max(underWater[SNOW], 0.0);
-          float snowL = snowC;
-          float snowR = snowC;
-          for (int dy = -1; dy <= 1; dy++) {
-            vec2 lUv = wrapSimUv(vec2(underUv.x - texelSize.x, underUv.y + float(dy) * texelSize.y));
-            ivec4 lW = texture(wallTex, lUv);
-            if (lW[VERT_DISTANCE] == 0 && lW[TYPE] != WALLTYPE_WATER) {
-              snowL = max(sanitizeFloat(texture(waterTex, lUv)[SNOW], snowC), 0.0);
-              break;
+          float yAboveBare = float(wallHere[VERT_DISTANCE] - 1) + localY;
+          if (underWall[TYPE] == WALLTYPE_WATER) {
+            // Rising lake / sea surge collision
+            float seaSurfaceAbove = max(hydroColH - (1.0 - HYDRO_SEA_BASE), 0.0);
+            if (seaSurfaceAbove > 0.02 && yAboveBare <= seaSurfaceAbove) {
+              hitSnowpack = true;
+              hitSnowSurfUv = underUv;
             }
-          }
-          for (int dy = -1; dy <= 1; dy++) {
-            vec2 rUv = wrapSimUv(vec2(underUv.x + texelSize.x, underUv.y + float(dy) * texelSize.y));
-            ivec4 rW = texture(wallTex, rUv);
-            if (rW[VERT_DISTANCE] == 0 && rW[TYPE] != WALLTYPE_WATER) {
-              snowR = max(sanitizeFloat(texture(waterTex, rUv)[SNOW], snowC), 0.0);
-              break;
-            }
-          }
-          float snowInterp = (localX < 0.5) ? mix(snowL, snowC, localX + 0.5) : mix(snowC, snowR, localX - 0.5);
-          float approxSlush = (underWater[GROUND_TEMP] > 150.0 && underWater[GROUND_TEMP] < 400.0)
-            ? smoothstep(-0.2, 1.2, KtoC(underWater[GROUND_TEMP])) * 0.40 : 0.0;
-          float snowTopCells = snowHeightInCells(snowInterp, approxSlush);
-          float yAboveBare = (float(wallHere[VERT_DISTANCE] - 1) + localY) - bareSurfY;
+          } else {
+            vec4 underWater = sanitizeVec4(texture(waterTex, underUv), vec4(0.0));
+            vec2 row1Uv = wrapSimUv(underUv + vec2(0.0, texelSize.y));
+            bool leftSlope = (texture(wallTex, wrapSimUv(row1Uv - vec2(texelSize.x, 0.0)))[DISTANCE] == 0);
+            bool rightSlope = (texture(wallTex, wrapSimUv(row1Uv + vec2(texelSize.x, 0.0)))[DISTANCE] == 0);
+            float bareSurfY = 0.0;
+            if (leftSlope && !rightSlope)
+              bareSurfY = 1.0 - localX;
+            else if (rightSlope && !leftSlope)
+              bareSurfY = localX;
+            else if (leftSlope && rightSlope)
+              bareSurfY = max(1.0 - localX, localX);
 
-          if (yAboveBare <= snowTopCells) {
-            hitSnowpack = true;
-            hitSnowSurfUv = underUv;
+            float snowC = max(underWater[SNOW], 0.0);
+            float snowTopCells = 0.0;
+            if (snowC > 0.001 || wallHere[VERT_DISTANCE] <= 4) {
+              float snowL = snowC;
+              float snowR = snowC;
+              for (int dy = -1; dy <= 1; dy++) {
+                vec2 lUv = wrapSimUv(vec2(underUv.x - texelSize.x, underUv.y + float(dy) * texelSize.y));
+                ivec4 lW = texture(wallTex, lUv);
+                if (lW[VERT_DISTANCE] == 0 && lW[TYPE] != WALLTYPE_WATER) {
+                  snowL = max(sanitizeFloat(texture(waterTex, lUv)[SNOW], snowC), 0.0);
+                  break;
+                }
+              }
+              for (int dy = -1; dy <= 1; dy++) {
+                vec2 rUv = wrapSimUv(vec2(underUv.x + texelSize.x, underUv.y + float(dy) * texelSize.y));
+                ivec4 rW = texture(wallTex, rUv);
+                if (rW[VERT_DISTANCE] == 0 && rW[TYPE] != WALLTYPE_WATER) {
+                  snowR = max(sanitizeFloat(texture(waterTex, rUv)[SNOW], snowC), 0.0);
+                  break;
+                }
+              }
+              float snowInterp = (localX < 0.5) ? mix(snowL, snowC, localX + 0.5) : mix(snowC, snowR, localX - 0.5);
+              float approxSlush = (underWater[GROUND_TEMP] > 150.0 && underWater[GROUND_TEMP] < 400.0)
+                ? smoothstep(-0.2, 1.2, KtoC(underWater[GROUND_TEMP])) * 0.40 : 0.0;
+              snowTopCells = snowHeightInCells(snowInterp, approxSlush);
+            }
+            float yRelBare = yAboveBare - bareSurfY;
+            if (yRelBare <= max(snowTopCells, hydroColH)) {
+              hitSnowpack = true;
+              hitSnowSurfUv = underUv;
+            }
           }
         }
       }

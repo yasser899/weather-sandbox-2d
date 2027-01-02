@@ -20,6 +20,7 @@ uniform sampler2D precipFeedbackTex;
 uniform sampler2D precipDepositionTex;
 uniform sampler2D precipPhaseTex;
 uniform sampler2D precipTypeFeedbackTex;
+uniform sampler2D hydroTex;
 
 uniform float dryLapse;
 uniform float evapHeat;
@@ -390,11 +391,17 @@ void main()
         if (wall[VERT_DISTANCE] <= wallVerticalInfluence) {
 
           float evaporation = calcEvaporation(realTemp, water[TOTAL], float(wall[VEGETATION]), waterInSurface[SOIL_MOISTURE]) / influenceDevider;
+          float hydroAirDepth = max(sanitizeFloat(texture(hydroTex, vec2(uvC.x, 0.5))[HYDRO_DEPTH], 0.0), 0.0);
+          float hydroEvap = 0.0;
+          if (hydroAirDepth > 0.004) {
+            float wetFrac = smoothstep(0.004, 0.14, hydroAirDepth);
+            hydroEvap = clamp(max((maxWater(realTemp) - water[TOTAL]) * waterEvaporation * wetFrac / influenceDevider, 0.0), 0.0, 0.25);
+          }
 
-          water[TOTAL] += evaporation;
-          base[TEMPERATURE] -= evaporation * evapHeat * 0.5;                                // evaporative cooling (half the real value, to prevent boring non convective conditions)
+          water[TOTAL] += evaporation + hydroEvap;
+          base[TEMPERATURE] -= (evaporation + hydroEvap) * evapHeat * 0.5;                   // evaporative cooling (half the real value, to prevent boring non convective conditions)
 
-          if (wall[VEGETATION] < 10 && waterInSurface[SOIL_MOISTURE] < 5.0) {               // Dry desert area
+          if (wall[VEGETATION] < 10 && waterInSurface[SOIL_MOISTURE] < 5.0 && hydroAirDepth < 0.005) { // Dry desert area (suppressed when wet/flooded)
             water[SMOKE] = min(water[SMOKE] + (max(abs(base[VX]) - 0.12, 0.) * 0.15), 2.4); // Dust blowing up with wind
           }
         }
@@ -608,8 +615,26 @@ void main()
           precipPhase[SURF_SLUSH] = clamp(precipPhase[SURF_SLUSH] + rainDep * 0.12, 0.0, 1.0);
         }
 
-        // Active rainwater / puddle / meltwater runoff film on terrain surface
-        precipPhase[SURF_RUNOFF] = clamp(precipPhase[SURF_RUNOFF] * 0.9985 + runoffPulse, 0.0, 1.0);
+        // Active rainwater / puddle / meltwater runoff coupled directly with the conservative shallow-water hydrology engine
+        vec4 hydroSurf = sanitizeVec4(texture(hydroTex, vec2(uvC.x, 0.5)), vec4(0.0));
+        float hydroH = max(hydroSurf[HYDRO_DEPTH], 0.0);
+        if (wall[TYPE] == WALLTYPE_FIRE && hydroH > 0.015) {
+          wall[TYPE] = WALLTYPE_LAND; // flowing or pooled water extinguishes wildfire
+        }
+        // Standing/flowing surface water gradually saturates underlying soil according to remaining soil capacity
+        if (hydroH > 0.002 && wall[TYPE] != WALLTYPE_RUNWAY) {
+          float soilUnsat = 1.0 - smoothstep(14.0, 105.0, water[SOIL_MOISTURE]);
+          float permScale = (wall[TYPE] == WALLTYPE_URBAN || wall[TYPE] == WALLTYPE_INDUSTRIAL) ? 0.25 : 1.0;
+          totalLiquidAdd += min(hydroH, 0.50) * soilUnsat * permScale * 0.22;
+        }
+        // Warm standing/flowing water melts submerged snowpack and turns base into wet slush
+        if (hydroH > 0.008 && water[SNOW] > 0.01 && surfC > 0.15) {
+          float waterSnowMelt = min(water[SNOW], min(hydroH, 0.6) * max(surfC, 0.15) * 0.0035);
+          water[SNOW] = max(water[SNOW] - waterSnowMelt, 0.0);
+          precipPhase[SURF_SLUSH] = clamp(precipPhase[SURF_SLUSH] + 0.012 * smoothstep(0.008, 0.08, hydroH), 0.0, 1.0);
+        }
+        float hydroFilm = clamp(smoothstep(0.0015, 0.12, hydroH) * 0.92 + hydroSurf[HYDRO_TURB] * 0.18, 0.0, 1.0);
+        precipPhase[SURF_RUNOFF] = clamp(max(precipPhase[SURF_RUNOFF] * 0.996 + runoffPulse * 0.45, hydroFilm), 0.0, 1.0);
 
         water[SOIL_MOISTURE] = clamp(water[SOIL_MOISTURE] + totalLiquidAdd, 0.0, 1000.0);
 
